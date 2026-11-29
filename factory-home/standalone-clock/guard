@@ -1,0 +1,128 @@
+#!/bin/sh
+cd /tmp/desk-clock-canary-20261123 || exit 1
+exec >>guard.log 2>&1
+stock=53896a492dba21bf0e6471239eb78777
+stock_res=a94a465260f88f822f66dacc2e83e6c2
+stock_strings=2c0c765b4d7d8ae1563106dce0e3cb83
+candidate=e68708ccad6b55ed3174b03dc37830db
+candidate_res=41a688c2729cee6b3050bd49d6f4af84
+res=/usr/local/resource/launcher/s800480_style_1/launcher.res
+strings=/usr/local/resource/launcher/s800480_style_1/launcher_zh_CN.str
+hash() { md5sum "$1" 2>/dev/null | cut -d ' ' -f 1; }
+launcher_pid() { pidof launcher | awk 'NF == 1 { print $1 }'; }
+idle() { [ "$(cat /tmp/sair_state.json)" = '{"state":"Idle"}' ]; }
+manager_control() { LD_PRELOAD=/usr/lib/libapconfig.so ./control "$1"; }
+wait_gone() {
+    for n in 1 2 3 4 5 6 7 8; do
+        [ -z "$(launcher_pid)" ] && return 0
+        sleep 1
+    done
+    [ -z "$(launcher_pid)" ]
+}
+stop_launcher() {
+    for attempt in 1 2; do
+        out=$(launcher_pid)
+        [ -n "$out" ] || return 0
+        [ "$(hash /proc/$out/exe)" = "$1" ] || return 1
+        kill -TERM "$out" || return 1
+        wait_gone && return 0
+    done
+    return 1
+}
+start_launcher() {
+    manager_control start &
+    control_job=$!
+    count=0
+    while kill -0 "$control_job" 2>/dev/null && [ "$count" -lt 12 ]; do
+        count=$((count+1)); sleep 1
+    done
+    if kill -0 "$control_job" 2>/dev/null; then
+        kill -TERM "$control_job" 2>/dev/null || true
+        sleep 1
+        kill -KILL "$control_job" 2>/dev/null || true
+    fi
+    wait "$control_job"; status=$?
+    echo "manager request status=$status"
+    if [ "$status" != 0 ]; then manager_control cleanup || return 1; fi
+    [ ! -e /dev/mqueue/deskclockctl_mq ] || return 1
+    for n in 1 2 3 4 5 6 7 8; do
+        out=$(launcher_pid)
+        if [ -n "$out" ] && [ "$(hash /proc/$out/exe)" = "$1" ]; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+restore() {
+    trap - EXIT HUP INT TERM
+    echo "restore begins $(date +%T)"
+    out=$(launcher_pid)
+    if [ -n "$out" ] && [ "$(hash /proc/$out/exe)" = "$candidate" ] && ! stop_launcher "$candidate"; then
+        echo 'candidate still running; stock recovery needs attention'; touch recovery-needed; return
+    fi
+    if [ "$ml" = 1 ]; then umount /usr/bin/launcher || umount -l /usr/bin/launcher; fi
+    if [ "$ms" = 1 ]; then umount "$strings" || umount -l "$strings"; fi
+    if [ "$mr" = 1 ]; then umount "$res" || umount -l "$res"; fi
+    if [ -n "$weather" ]; then
+        kill -TERM "$weather" 2>/dev/null || true
+        wait "$weather" 2>/dev/null || true
+        if [ "$(cat /sys/class/backlight/owl_backlight/bl_power 2>/dev/null)" = 0 ]; then
+            echo 1 >/sys/class/input/input2/bl_onoff
+        fi
+    fi
+    if [ -z "$(launcher_pid)" ] && [ "$(hash /usr/bin/launcher)" = "$stock" ]; then start_launcher "$stock" || start_launcher "$stock"; fi
+    if [ "$stopped" = 1 ] && [ "$(pidof desk-info)" = "$desk" ]; then kill -CONT "$desk"; fi
+    if [ "$cache_was_missing" = 1 ]; then rm -f /tmp/desk-home-weather; fi
+    out=$(launcher_pid)
+    if [ -n "$out" ] && [ "$(hash /proc/$out/exe)" = "$stock" ] && [ "$(hash "$res")" = "$stock_res" ] && [ "$(hash "$strings")" = "$stock_strings" ]; then
+        echo "restored stock pid=$out voice=$(pidof sair)"; touch restored
+    else
+        echo 'stock recovery needs attention'; touch recovery-needed
+    fi
+    touch finished
+}
+ml=0; ms=0; mr=0; stopped=0; weather=; cache_was_missing=0
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+old=$(launcher_pid); desk=$(pidof desk-info); voice=$(pidof sair)
+[ -n "$old" ] && [ -n "$voice" ] && idle || exit 1
+[ "$(hash /proc/$old/exe)" = "$stock" ] && [ "$(hash "$res")" = "$stock_res" ] && [ "$(hash "$strings")" = "$stock_strings" ] || exit 1
+[ "$(hash ./launcher)" = "$candidate" ] && [ "$(hash ./launcher.res)" = "$candidate_res" ] || exit 1
+if [ -n "$desk" ]; then
+    case "$desk" in *[!0-9]*) exit 1;; esac
+    [ "$(awk '/^State:/ {print $2}' /proc/$desk/status)" != T ] || exit 1
+fi
+[ ! -e /tmp/desk-home-weather ] && cache_was_missing=1
+./desk-info-weather --weather-only >weather.log 2>&1 &
+weather=$!
+if [ -n "$desk" ]; then
+    kill -STOP "$desk" || exit 1
+    stopped=1
+fi
+mount -o bind "$PWD/launcher.res" "$res" || exit 1
+mr=1
+mount -o bind "$PWD/launcher_zh_CN.str" "$strings" || exit 1
+ms=1
+mount -o bind "$PWD/run-launcher" /usr/bin/launcher || exit 1
+ml=1
+echo "changing launcher $(date +%T) old=$old voice=$voice"
+stop_launcher "$stock" || exit 1
+start_launcher "$candidate" || exit 1
+running=$(launcher_pid)
+[ "$(awk '/^PPid:/ {print $2}' /proc/$running/status)" = "$(pidof manager)" ] || exit 1
+grep -q /libclockcard.so /proc/$running/maps || exit 1
+[ "$(pidof sair)" = "$voice" ] || exit 1
+echo "candidate live $(date +%T) pid=$running voice=$voice"
+touch live
+elapsed=0
+while [ ! -e finish ] && [ ! -e keep ] && [ "$elapsed" -lt 300 ]; do
+    [ "$(launcher_pid)" = "$running" ] && [ "$(pidof sair)" = "$voice" ] || exit 1
+    elapsed=$((elapsed+1)); sleep 1
+done
+if [ -e keep ] && [ ! -e finish ]; then
+    echo "accepted $(date +%T) launcher=$running voice=$voice"
+    touch accepted
+    while [ ! -e finish ]; do
+        [ "$(launcher_pid)" = "$running" ] && [ "$(pidof sair)" = "$voice" ] || exit 1
+        sleep 5
+    done
+fi

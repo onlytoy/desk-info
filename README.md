@@ -1,7 +1,11 @@
 # desk-info — 横屏信息台
 
 智伴教育机器人 1X（GS705B）的**独立桌面信息台**程序，直接绘制 `/dev/fb0` 帧缓冲，
-不依赖原厂后台、不依赖 zhiban 项目、不依赖任何第三方 API Key。
+在小智助手空闲时接管显示，唤醒后把画面交回原厂界面。天气无需第三方 API Key。
+
+## 独立时钟桌面的部署基线
+
+下一次部署采用 2026.11.29 实机验收版。发布记录包含固定安装包、文件校验和恢复方法。 [当前发布记录](factory-home/releases/README.md)
 
 ## 目标设备
 
@@ -21,13 +25,14 @@
 bash build.sh          # 产物 build/desk-info
 ```
 
-## 部署
+## 帧缓冲版部署
 
-1. 把 `desk-info` 推到设备 `/var/upgrade/`（xwebd upload 或 telnet）。
-2. 停掉原厂 launcher（可选，避免抢屏）：
-   `killall launcher`
-3. 运行：
-   `/var/upgrade/desk-info`
+1. 把 `desk-info` 推到设备 `/var/upgrade/`（例如通过 xwebd 上传）。
+2. 保持 `launcher` 和小智助手运行。若面板启用了小智助手的独立待机表情，
+   关闭该选项，避免它和时钟同时绘制空闲画面。
+3. 启动 `/var/upgrade/desk-info`。小智助手进入 Idle、背光开启且原厂画面稳定后，时钟显示。
+   若原厂表情仍在播放，时钟会等待，避免两边轮流覆盖画面。
+   唤醒后由原厂界面绘制对话动画。机身按键和息屏继续由原厂界面和助手处理。
 
 ## 路线图
 
@@ -38,4 +43,4 @@ bash build.sh          # 产物 build/desk-info
 ## 与 zhiban 的区别
 
 zhiban 是替换原厂 `sair` 语音助手（依赖原厂后台激活/OTA/ASR/LLM）；
-本项目是**完全独立**的程序，直接占用帧缓冲画图，只依赖免费公开的 Open-Meteo 天气数据。
+本项目是独立进程，通过助手的本地状态文件判断何时可绘制帧缓冲，天气数据来自 Open-Meteo。
