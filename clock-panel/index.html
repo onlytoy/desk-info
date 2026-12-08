@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>独立时钟桌面 · USB 安装</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#182e36;font:16px/1.65 system-ui,sans-serif}
+main{max-width:730px;margin:8vh auto;padding:0 24px}h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;margin:0}h2{font-size:18px;margin:0 0 9px}
+p{margin:8px 0 22px}section{background:white;border:1px solid #cbd7db;border-radius:14px;padding:22px;margin:14px 0}
+button{font:inherit;font-weight:600;border:1px solid #91aaaf;border-radius:7px;padding:8px 15px;background:#fff;color:#163e46;cursor:pointer;margin:3px 5px 3px 0}
+.primary{background:#14695e;color:white;border-color:#14695e}button:disabled{opacity:.48;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#2e5258;font:inherit;margin:8px 0 0}
+small{color:#526970}a{color:#075952}
+</style>
+<main>
+<!--PANEL_LINK-->
+<h1>独立时钟桌面</h1><p>智伴 1X（GS705B） · USB 安装 · 时钟版本 2026.11.29</p>
+<section><h2>连接机器人</h2>请先用小智控制台部署助手，再用 USB 数据线连接一台设备。<br>
+<button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
+<section><h2>安装与恢复</h2>首次安装会保留原时钟目录。写入后，请在助手空闲时正常重启。<br>
+<button class="primary" id="install" disabled>安装或更新</button><button id="status" disabled>检查运行状态</button><button id="restore" disabled>恢复安装前版本</button></section>
+<section aria-live="polite"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
+</main>
+<script>
+let serial = '';
+const buttons = [...document.querySelectorAll('button')];
+const byId = id => document.getElementById(id);
+async function action(id) {
+  if (['install','restore'].includes(id) && !confirm(byId(id).textContent + '？设备 ' + serial)) return;
+  buttons.forEach(b => b.disabled = true);
+  byId('result').textContent = '正在处理，请保持 USB 连接…';
+  if (id === 'detect') {serial = ''; byId('serial').textContent = '等待检测';}
+  try {
+    const response = await fetch('/desk-clock/action', {method:'POST',headers:{'Content-Type':'application/json','X-Clock-Token':'__TOKEN__'},body:JSON.stringify({action:id,serial})});
+    const data = await response.json();
+    if (!response.ok) throw Error(data.message || '请求失败');
+    if (id === 'detect') {serial = data.serial; byId('serial').textContent = serial;}
+    byId('result').textContent = data.message;
+  } catch (e) {byId('result').textContent = e.message;}
+  finally {buttons.forEach(b => b.disabled = b.id !== 'detect' && !serial);}
+}
+buttons.forEach(b => b.onclick = () => action(b.id));
+</script></html>
