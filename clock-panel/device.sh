@@ -24,6 +24,10 @@ if [ "$action" = status ]; then
     if [ ! -e "$state/managed" ]; then echo '检测到已有时钟目录，来自手动安装。'; fi
     if [ -f "$state/managed" ] && [ "$(cat "$state/managed")" = hook ] &&
        ! grep -Fxq "$line" "$hook"; then fail '开机入口已变更，请重新安装。'; fi
+    case "$(cat "$package/.desk-info-panel" 2>/dev/null || true)" in
+        stable) echo '已安装正式版。' ;;
+        compat) echo '已安装兼容测试版。' ;;
+    esac
     if accepted; then
         for f in $names; do
             cmp -s "$package/$f" "$runtime/$f" || fail '运行文件与安装包不同，请正常重启后再检查。'
@@ -73,17 +77,39 @@ install)
     res=/usr/local/resource/launcher/s800480_style_1
     if [ "$(digest "$res/launcher.res")" = a94a465260f88f822f66dacc2e83e6c2 ] &&
        [ "$(digest "$res/launcher_zh_CN.str")" = 2c0c765b4d7d8ae1563106dce0e3cb83 ]; then
-        # Accept different stock builds, but not a different running desktop.
+        # Select before writing. An unreadable or overlaid executable is not a new build.
         pid=$(pidof launcher | awk 'NF == 1 {print $1}')
         [ -n "$pid" ] && [ -x /usr/bin/launcher ] && [ -s /usr/bin/launcher ] &&
             cmp -s /usr/bin/launcher "/proc/$pid/exe" ||
             fail '无法确认当前运行的桌面，请等原厂桌面启动后重试。'
+        awk '$2 == "/usr/bin/launcher" {exit 1}' /proc/mounts ||
+            fail '无法确认原厂桌面，请检查是否有其他桌面正在接管。'
+        stock=$(digest /usr/bin/launcher)
+        [ "${#stock}" -eq 32 ] || fail '无法读取原厂桌面校验值。'
+        case "$stock" in
+            *[!0-9a-f]*) fail '原厂桌面校验值无效。' ;;
+            53896a492dba21bf0e6471239eb78777) variant=stable ;;
+            e68708ccad6b55ed3174b03dc37830db) fail '检测到时钟程序，请先恢复原厂桌面。' ;;
+            *) variant=compat ;;
+        esac
     else
         accepted && cmp -s /usr/bin/launcher "$runtime/run-launcher" &&
             cmp -s "$res/launcher.res" "$runtime/launcher.res" &&
             cmp -s "$res/launcher_zh_CN.str" "$runtime/launcher_zh_CN.str" ||
             fail '桌面资源或正在运行的桌面与本版本不匹配。'
+        # Bind mounts hide the stock files. Retain the verified running variant.
+        if cmp -s "$runtime/guard" "$stage/guard"; then
+            variant=stable
+        elif cmp -s "$runtime/guard" "$stage/guard.compat"; then
+            variant=compat
+        else
+            fail '无法识别当前时钟版本，请先恢复原厂桌面再安装。'
+        fi
     fi
+    case "$variant" in
+        stable) suffix=''; label='正式版' ;;
+        compat) suffix=.compat; label='兼容测试版' ;;
+    esac
     mode=hook
     if [ -e "$root/start_desk.sh" ]; then
         [ -d "$package" ] && cmp -s "$stage/start-desk.sh" "$root/start_desk.sh" ||
@@ -107,11 +133,16 @@ install)
     needed=$(du -sk "$stage" | awk '{print $1 + 128}')
     [ "$available" -ge "$needed" ] || fail '设备可写区空间不足，原时钟仍可使用。'
     mkdir "$state/new"
-    for f in $names start-desk.sh MD5SUMS; do cp "$stage/$f" "$state/new/$f"; done
+    for f in $names start-desk.sh MD5SUMS; do
+        case "$f" in
+            guard|MD5SUMS) cp "$stage/$f$suffix" "$state/new/$f" ;;
+            *) cp "$stage/$f" "$state/new/$f" ;;
+        esac
+    done
     (cd "$state/new" && md5sum -c MD5SUMS)
     chmod 755 "$state/new/guard" "$state/new/run-launcher" "$state/new/launcher" \
         "$state/new/desk-info-weather" "$state/new/control" "$state/new/start-desk.sh"
-    touch "$state/new/.desk-info-panel"
+    echo "$variant" > "$state/new/.desk-info-panel"
     if [ "$mode" = hook ] && ! grep -Fxq "$line" "$hook"; then
         cp -p "$hook" "$state/hook.new"
         if [ -n "$(tail -c 1 "$hook")" ]; then printf '\n' >> "$state/hook.new"; fi
@@ -131,7 +162,7 @@ install)
     sync
     rm -rf "$state/old" "$state/pending"
     sync
-    echo '安装包已校验并写入。请正常重启设备，等待助手空闲后点「检查运行状态」。'
+    echo "已自动选择${label}，安装包已校验并写入。请正常重启设备，等待助手空闲后点「检查运行状态」。"
     ;;
 *) fail '未知操作。';;
 esac

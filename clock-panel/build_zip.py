@@ -14,4 +14,5 @@ if __name__ == "__main__":
             archive.writestr(info, (HERE / name).read_bytes(), compress_type=ZIP_DEFLATED)
         archive.write(HERE.parent / "factory-home/releases" / FILENAME, "clock-panel/" + FILENAME)
         start = HERE.parent / "factory-home/standalone-clock/start-desk.sh"
+        archive.write(start.with_name("guard"), "clock-panel/guard.compat")
         archive.writestr("clock-panel/start-desk.sh", start.read_bytes().replace(b"\r\n", b"\n"))

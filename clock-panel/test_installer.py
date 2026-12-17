@@ -8,6 +8,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import zipfile
 from unittest.mock import patch
 
 import installer
@@ -42,6 +43,7 @@ class DeviceTransaction(unittest.TestCase):
             f.parent.mkdir(parents=True)
             f.write_bytes(b"#!/bin/sh\n" + bytes(76982))
             f.chmod(0o755)
+        (self.base / "proc/mounts").write_bytes(b"rootfs / rootfs rw 0 0\n")
         self.script = self.base / "device.sh"
         source = (installer.HERE / "device.sh").read_text()
         # Redirect device paths to a temporary filesystem. No ADB or robot needed.
@@ -56,9 +58,12 @@ class DeviceTransaction(unittest.TestCase):
             "sync": "exit 0",
             "pidof": "echo 101",
             "md5sum": """case "$1" in
+*/usr/bin/launcher)
+    if [ -n "$TEST_STOCK" ]; then echo "$TEST_STOCK  launcher"; exit 0; fi ;;
 */s800480_style_1/launcher.res) echo 'a94a465260f88f822f66dacc2e83e6c2  launcher.res';;
 */s800480_style_1/launcher_zh_CN.str) echo '2c0c765b4d7d8ae1563106dce0e3cb83  strings';;
-*) exec """ + f'"{md5sum}" "$@";;\nesac',
+esac
+exec """ + f'"{md5sum}" "$@"',
         }
         for name, body in commands.items():
             file = binaries / name
@@ -74,7 +79,9 @@ class DeviceTransaction(unittest.TestCase):
 
     def test_first_install_update_and_restore(self):
         old = self.hook.read_text()
-        self.action("install")
+        self.assertIn("自动选择兼容测试版", self.action("install"))
+        self.assertEqual((self.package / "guard").read_bytes(), (self.stage / "guard.compat").read_bytes())
+        self.assertIn("已安装兼容测试版", self.action("status"))
         self.action("install")
         self.assertEqual(self.hook.read_text().count("# desk-info-panel"), 1)
         self.assertIn("尚未确认", self.action("status"))
@@ -85,6 +92,54 @@ class DeviceTransaction(unittest.TestCase):
         self.assertEqual(old + "# later edit\n", self.hook.read_text())
         self.assertIn("# later edit", self.hook.read_text())
         self.assertNotIn("# desk-info-panel", self.hook.read_text())
+
+    def test_both_variants_equal_their_published_runtime_files(self):
+        releases = installer.HERE.parent / "factory-home/releases"
+        for suffix, archive in [("", installer.FILENAME),
+                                (".compat", "desk-clock-standalone-2026.11.29-compat1.zip")]:
+            with zipfile.ZipFile(releases / archive) as z:
+                for name in installer.FILES:
+                    staged = self.stage / (name + suffix if name == "guard" else name)
+                    self.assertEqual(staged.read_bytes(), z.read(name), name)
+
+    def test_exact_match_installs_stable(self):
+        self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
+        self.assertIn("自动选择正式版", self.action("install"))
+        self.assertEqual((self.package / "guard").read_bytes(), (self.stage / "guard").read_bytes())
+        self.assertIn("已安装正式版", self.action("status"))
+        self.assertFalse((self.package / "guard.compat").exists())
+
+    def test_invalid_hash_or_mounted_launcher_stops_install(self):
+        self.env["TEST_STOCK"] = "unreadable"
+        self.assertIn("校验值", self.action("install", ok=False))
+        del self.env["TEST_STOCK"]
+        (self.base / "proc/mounts").write_text("other " + self.launcher.as_posix() + " tmpfs rw 0 0")
+        self.assertIn("接管", self.action("install", ok=False))
+        self.assertFalse(self.package.exists())
+        self.assertFalse(self.state.exists())
+
+    def test_running_clock_keeps_its_version(self):
+        # A live clock masks the original launcher and both of its resources.
+        runtime = self.base / "tmp/desk-clock-canary-20261123"
+        runtime.mkdir()
+        (runtime / "accepted").touch()
+        (runtime.parent / "desk-clock-start.log").write_text("Standalone desktop started")
+        (self.running.parent / "maps").write_text("/tmp/libclockcard.so")
+        res = self.base / "usr/local/resource/launcher/s800480_style_1"
+        res.mkdir(parents=True)
+        for name in installer.FILES:
+            shutil.copyfile(self.stage / name, runtime / name)
+        shutil.copyfile(runtime / "run-launcher", self.launcher)
+        for name in ("launcher.res", "launcher_zh_CN.str"):
+            shutil.copyfile(runtime / name, res / name)
+        (self.base / "bin/md5sum").unlink()
+        for suffix, label in [("", "正式版"), (".compat", "兼容测试版")]:
+            shutil.copyfile(self.stage / ("guard" + suffix), runtime / "guard")
+            self.assertIn("自动选择" + label, self.action("install"))
+            self.assertIn("已验证", self.action("status"))
+        (runtime / "guard").write_bytes(b"unknown")
+        self.assertIn("无法识别", self.action("install", ok=False))
+        self.assertEqual((self.package / "guard").read_bytes(), (self.stage / "guard.compat").read_bytes())
 
     def test_existing_install_and_interrupted_update(self):
         self.package.mkdir()
@@ -102,7 +157,7 @@ class DeviceTransaction(unittest.TestCase):
         self.assertEqual(old, self.hook.read_bytes())
 
     def test_corrupt_payload_and_unknown_boot_hook(self):
-        (self.stage / "guard").write_bytes(b"invalid")
+        (self.stage / "guard.compat").write_bytes(b"invalid")
         self.action("install", ok=False)
         self.assertFalse(self.package.exists())
         self.assertFalse((self.state / "baseline").exists())
@@ -115,7 +170,7 @@ class DeviceTransaction(unittest.TestCase):
         # Do not run any device executables or signal real processes.
         (self.stage / "desk-info-weather").write_bytes(b"#!/bin/sh\nexit 0\n")
         (self.stage / "desk-info-weather").chmod(0o755)
-        guard = (self.stage / "guard").read_text()
+        guard = (self.stage / "guard.compat").read_text()
         guard = guard.replace("/tmp/desk-clock-canary-20261123", "STAGE_PATH")
         for path in ["/tmp/", "/usr/bin/launcher", "/proc/", "/sys/", "/dev/mqueue/", "/usr/local/resource"]:
             guard = guard.replace(path, self.base.as_posix() + path)
@@ -163,8 +218,12 @@ manager_control() {
         self.assertFalse(self.state.exists())
 
     def test_refuse_wrong_firmware_and_swapped_usb(self):
-        (self.base / "bin/md5sum").write_bytes(b"#!/bin/sh\necho unexpected\n")
-        self.assertIn("不匹配", self.action("install", ok=False))
+        script = self.base / "bin/md5sum"
+        source = script.read_bytes()
+        for expected in (b"a94a465260f88f822f66dacc2e83e6c2", b"2c0c765b4d7d8ae1563106dce0e3cb83"):
+            script.write_bytes(source.replace(expected, b"0" * 32))
+            self.assertIn("不匹配", self.action("install", ok=False))
+            self.assertFalse(self.package.exists())
         with patch.object(installer, "detect", return_value=("adb", "new")):
             with self.assertRaisesRegex(ValueError, "设备已变化"):
                 installer.perform("install", "old")
@@ -179,6 +238,7 @@ class BrowserEntry(unittest.TestCase):
         url = "http://127.0.0.1:%s" % server.server_port
         page = urllib.request.urlopen(url).read().decode()
         self.assertIn("安装或更新", page)
+        self.assertIn("自动选版", page)
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()
         with self.assertRaises(urllib.error.HTTPError) as err:

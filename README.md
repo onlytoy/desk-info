@@ -5,15 +5,15 @@
 
 ## 用小智控制台安装时钟
 
-**[下载 USB 时钟安装包（ZIP）](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.0.0/desk-clock-usb-v1.0.0.zip)** · [版本说明](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.0.0)
+**[下载 USB 时钟安装包 v1.1.0（自动选版 ZIP）](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.1.0/desk-clock-usb-v1.1.0.zip)** · [版本说明](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.1.0)
 
-**正式版装不上，提示“固件或正在运行的桌面与本版本不匹配”？** 如果你用的是智伴 1X（GS705B），已进入原厂桌面，且只有 `/usr/bin/launcher` 版本不同，请改用 [USB 兼容测试版 v1.0.1-compat.1（ZIP）](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.0.1-compat.1/desk-clock-usb-v1.0.1-compat.1.zip)。关闭旧安装器，把旧 `clock-panel` 文件夹移到别处，解压测试版并按下方步骤重试。确认页面显示“USB 兼容测试版”。[查看判断方法和恢复步骤](factory-home/releases/README.md#安装失败时如何选包)
+**只需下载一个安装包。** 点击「安装或更新」后，安装器会自动核对原厂桌面。完全匹配时安装正式版，仅 `launcher` 主程序不同时自动安装兼容测试版。若桌面资源不匹配，安装器会停止写入。旧版曾提示“固件或正在运行的桌面与本版本不匹配”的用户，退出旧安装器后换用这个整合包即可重试。[自动选版规则与恢复步骤](factory-home/releases/README.md#安装失败时如何选包)
 
-正式版适用于智伴 1X（GS705B）和匹配的原厂桌面资源。电脑需要 Python 3.8+ 和 ADB。首次使用小智的用户，请先按上游说明初始化设备、部署助手，用 USB 数据线连接并确认控制台能识别机器人。如果开启了助手的独立待机表情，请先关闭。 [小智控制台与 USB 准备说明](https://github.com/moyu929/xiaozhi-zhiban#readme)
+整合包适用于智伴 1X（GS705B）。电脑需要 Python 3.8+ 和 ADB。首次使用小智的用户，请先按上游说明初始化设备、部署助手，用 USB 数据线连接并确认控制台能识别机器人。如果开启了助手的独立待机表情，请先关闭。 [小智控制台与 USB 准备说明](https://github.com/moyu929/xiaozhi-zhiban#readme)
 
-1. **解压到控制台目录。** 把 ZIP 里的整个 `clock-panel` 文件夹放到小智控制台根目录，与 `panel`、`platform-tools` 同级。
+1. **解压到控制台目录。** 如有旧安装器，先移走旧的 `clock-panel` 文件夹。把 ZIP 里的整个 `clock-panel` 文件夹放到小智控制台根目录，与 `panel`、`platform-tools` 同级。
 2. **打开安装入口。** 在 `clock-panel` 文件夹里，Windows 双击 `start.cmd`，macOS 双击 `start.command`，Linux 运行 `python3 start.py`。在自动打开的小智控制台右上角点 **时钟桌面**。使用这个启动器打开的控制台才会显示该入口。若单独解压运行，会直接打开时钟安装页，此时 ADB 需在 PATH 或安装器的 `platform-tools` 文件夹中。
-3. **安装。** 点 **检测 USB 设备**，核对序列号，再点 **安装或更新**。看到“安装包已校验并写入”后，等助手空闲并正常重启机器人。
+3. **安装。** 点 **检测 USB 设备**，核对序列号，再点 **安装或更新**。操作结果会显示实际选用的版本。看到“安装包已校验并写入”后，等助手空闲并正常重启机器人。
 4. **验收。** 等助手空闲约两分钟，点 **检查运行状态**。看到“已验证”后，再看屏幕是否显示时钟、唤醒后能否正常对话。要撤回时，点 **恢复安装前版本** 并正常重启。多次更新后仍可恢复到首次使用安装器前的状态。
 
 **电脑上的安装页**。检测到 USB 设备后，安装、检查和恢复按钮会亮起。

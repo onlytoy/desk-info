@@ -8,8 +8,9 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-FILENAME = "desk-clock-standalone-2026.11.29-compat1.zip"
-ARCHIVE_SHA = "fdb50097076f0224afd399a80b75f6fa1ced0e30b940cb95a8961737452c48bc"
+FILENAME = "desk-clock-standalone-2026.11.29.zip"
+ARCHIVE_SHA = "90965c81d674308e3bdd06c148fcf0ef5747405fb8d68bae03a7dd8797caf2c3"
+COMPAT_GUARD_SHA = "119fad7ab367628a670a8742a4494d4cb2c1931c61399267979c744cddc8d64e"
 FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str libclockcard.so desk-info-weather control".split()
 
 
@@ -21,13 +22,24 @@ def prepare(target):
     with zipfile.ZipFile(archive) as z:
         for name in FILES:
             (target / name).write_bytes(z.read(name))
+    # Both releases have exactly the same payload except for the startup guard.
+    compat = HERE / "guard.compat"
+    if not compat.is_file():
+        compat = HERE.parent / "factory-home/standalone-clock/guard"
+    guard = compat.read_bytes()
+    if hashlib.sha256(guard).hexdigest() != COMPAT_GUARD_SHA:
+        raise ValueError("兼容测试版启动脚本校验失败，请重新下载完整安装包。")
+    (target / "guard.compat").write_bytes(guard)
     start = HERE / "start-desk.sh"
     if not start.is_file():
         start = HERE.parent / "factory-home/standalone-clock/start-desk.sh"
     shutil.copyfile(start, target / "start-desk.sh")
-    sums = ["{}  {}\n".format(hashlib.md5((target / n).read_bytes()).hexdigest(), n)
-            for n in FILES + ["start-desk.sh"]]
-    (target / "MD5SUMS").write_bytes("".join(sums).encode("ascii"))
+    for suffix in ("", ".compat"):
+        sums = []
+        for name in FILES + ["start-desk.sh"]:
+            source = target / (name + suffix if name == "guard" else name)
+            sums.append(f"{hashlib.md5(source.read_bytes()).hexdigest()}  {name}\n")
+        (target / ("MD5SUMS" + suffix)).write_bytes("".join(sums).encode("ascii"))
 
 
 def find_adb():

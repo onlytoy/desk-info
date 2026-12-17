@@ -11,10 +11,10 @@ small{color:#526970}a{color:#075952}
 </style>
 <main>
 <!--PANEL_LINK-->
-<h1>独立时钟桌面</h1><p>智伴 1X（GS705B） · USB 兼容测试版 · 时钟版本 2026.11.29</p>
+<h1>独立时钟桌面</h1><p>智伴 1X（GS705B） · USB 自动选版 v1.1.0 · 时钟版本 2026.11.29</p>
 <section><h2>连接机器人</h2>请先用小智控制台部署助手，再用 USB 数据线连接一台设备。<br>
 <button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
-<section><h2>安装与恢复</h2><strong>本版跳过原厂 launcher 的固定哈希校验。</strong>仍会检查桌面资源。不同固件可能无法正常显示，首次安装会保留原时钟目录。写入后请在助手空闲时正常重启。若显示异常，请通过 USB 恢复安装前版本并重启。<br>
+<section><h2>安装与恢复</h2><strong>安装时自动选择版本。</strong>原厂桌面匹配时安装正式版。仅主程序版本不同时自动安装兼容测试版。资源不匹配会停止安装。<br><small>兼容测试版可能显示异常。首次安装会保留原时钟目录，需要时可通过 USB 恢复并重启。</small><br>
 <button class="primary" id="install" disabled>安装或更新</button><button id="status" disabled>检查运行状态</button><button id="restore" disabled>恢复安装前版本</button></section>
 <section aria-live="polite"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
 </main>
@@ -25,7 +25,7 @@ const byId = id => document.getElementById(id);
 async function action(id) {
   if (['install','restore'].includes(id) && !confirm(byId(id).textContent + '？设备 ' + serial)) return;
   buttons.forEach(b => b.disabled = true);
-  byId('result').textContent = '正在处理，请保持 USB 连接…';
+  byId('result').textContent = id === 'install' ? '正在核对桌面并自动选择版本，请保持 USB 连接…' : '正在处理，请保持 USB 连接…';
   if (id === 'detect') {serial = ''; byId('serial').textContent = '等待检测';}
   try {
     const response = await fetch('/desk-clock/action', {method:'POST',headers:{'Content-Type':'application/json','X-Clock-Token':'__TOKEN__'},body:JSON.stringify({action:id,serial})});
