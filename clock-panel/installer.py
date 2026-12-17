@@ -8,8 +8,8 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-FILENAME = "desk-clock-standalone-2026.11.29.zip"
-ARCHIVE_SHA = "90965c81d674308e3bdd06c148fcf0ef5747405fb8d68bae03a7dd8797caf2c3"
+FILENAME = "desk-clock-standalone-2026.11.29-compat1.zip"
+ARCHIVE_SHA = "fdb50097076f0224afd399a80b75f6fa1ced0e30b940cb95a8961737452c48bc"
 FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str libclockcard.so desk-info-weather control".split()
 
 

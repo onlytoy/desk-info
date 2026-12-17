@@ -31,34 +31,43 @@ class DeviceTransaction(unittest.TestCase):
         self.state = self.root / ".desk-info-panel-v1"
         self.hook = self.root / "test.sh"
         self.before = "#!/bin/sh\n# xwebd\n/var/upgrade/boot_watchdog.sh\n"
-        self.hook.write_text(self.before.replace("/var/upgrade", str(self.root)))
+        self.hook.write_bytes(self.before.replace("/var/upgrade", self.root.as_posix()).encode())
         for name in ("xwebd", "boot_watchdog.sh"):
-            (self.root / name).touch(mode=0o755)
+            (self.root / name).write_bytes(b"#!/bin/sh\n")
+            (self.root / name).chmod(0o755)
+        # These files stand in for an unrecognized launcher build and its process.
+        self.launcher = self.base / "usr/bin/launcher"
+        self.running = self.base / "proc/101/exe"
+        for f in (self.launcher, self.running):
+            f.parent.mkdir(parents=True)
+            f.write_bytes(b"#!/bin/sh\n" + bytes(76982))
+            f.chmod(0o755)
         self.script = self.base / "device.sh"
         source = (installer.HERE / "device.sh").read_text()
         # Redirect device paths to a temporary filesystem. No ADB or robot needed.
-        for path in ["/tmp/", "/var/upgrade", "/usr/bin/launcher", "/usr/local/resource"]:
-            source = source.replace(path, str(self.base) + path)
-        self.script.write_text(source)
+        for path in ["/tmp/", "/var/upgrade", "/usr/bin/launcher", "/usr/local/resource", "/proc/"]:
+            source = source.replace(path, self.base.as_posix() + path)
+        self.script.write_bytes(source.encode())
         binaries = self.base / "bin"
         binaries.mkdir()
+        md5sum = Path(shutil.which("md5sum")).as_posix()
         commands = {
             "df": "echo 'fs 10000 100 9900 1% /var/upgrade'",
             "sync": "exit 0",
+            "pidof": "echo 101",
             "md5sum": """case "$1" in
-*/usr/bin/launcher) echo '53896a492dba21bf0e6471239eb78777  launcher';;
 */s800480_style_1/launcher.res) echo 'a94a465260f88f822f66dacc2e83e6c2  launcher.res';;
 */s800480_style_1/launcher_zh_CN.str) echo '2c0c765b4d7d8ae1563106dce0e3cb83  strings';;
-*) exec """ + shutil.which("md5sum") + ' "$@";;\nesac',
+*) exec """ + f'"{md5sum}" "$@";;\nesac',
         }
         for name, body in commands.items():
             file = binaries / name
-            file.write_text("#!/bin/sh\n" + body + "\n")
+            file.write_bytes(("#!/bin/sh\n" + body + "\n").encode())
             file.chmod(0o755)
         self.env = dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ["PATH"])
 
     def action(self, name, ok=True):
-        r = subprocess.run(["sh", str(self.script), name, str(self.stage)], env=self.env,
+        r = subprocess.run(["sh", str(self.script), name, self.stage.as_posix()], env=self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.assertEqual(r.returncode == 0, ok, r.stdout)
         return r.stdout
@@ -101,8 +110,60 @@ class DeviceTransaction(unittest.TestCase):
         self.assertIn("自定义", self.action("install", ok=False))
         self.assertFalse(self.package.exists())
 
+    def test_guard_recovers_local_launcher_after_failed_health_check(self):
+        # Exercise the shipped guard with simulated mounts, manager and processes.
+        # Do not run any device executables or signal real processes.
+        (self.stage / "desk-info-weather").write_bytes(b"#!/bin/sh\nexit 0\n")
+        (self.stage / "desk-info-weather").chmod(0o755)
+        guard = (self.stage / "guard").read_text()
+        guard = guard.replace("/tmp/desk-clock-canary-20261123", "STAGE_PATH")
+        for path in ["/tmp/", "/usr/bin/launcher", "/proc/", "/sys/", "/dev/mqueue/", "/usr/local/resource"]:
+            guard = guard.replace(path, self.base.as_posix() + path)
+        guard = guard.replace("STAGE_PATH", self.stage.as_posix())
+        # Force a failed manager check after the candidate starts.
+        proc = self.base / "proc/202"
+        proc.mkdir()
+        shutil.copyfile(self.stage / "launcher", proc / "exe")
+        (proc / "status").write_bytes(b"PPid: 999\n")
+        fake = """
+echo 101 > running
+pidof() {
+    case "$1" in
+        launcher) cat running ;;
+        sair) echo 303 ;;
+        manager) echo 404 ;;
+    esac
+}
+mount() { touch mounted; }
+umount() { rm -f mounted; }
+kill() {
+    [ "$1" = -TERM ] || return 1
+    if [ "$2" = "$(cat running)" ]; then echo "$2" >> stopped-pids; : > running; fi
+}
+manager_control() {
+    if [ -f mounted ]; then echo 202 > running; else echo 101 > running; fi
+}
+"""
+        script = self.stage / "test-guard.sh"
+        script.write_bytes(guard.replace("trap restore EXIT", fake + "trap restore EXIT").encode())
+        result = subprocess.run(["sh", script.as_posix()], env=self.env, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        log = (self.stage / "guard.log").read_text()
+        self.assertTrue((self.stage / "stopped-pids").exists(), log)
+        self.assertEqual((self.stage / "stopped-pids").read_text().splitlines(), ["101", "202"], log)
+        self.assertTrue((self.stage / "restored").exists(), log)
+        self.assertFalse((self.stage / "recovery-needed").exists(), log)
+        self.assertFalse((self.stage / "mounted").exists(), log)
+        self.assertEqual((self.stage / "running").read_text().strip(), "101")
+
+    def test_refuse_different_running_desktop(self):
+        self.running.write_bytes(b"different")
+        self.assertIn("当前运行的桌面", self.action("install", ok=False))
+        self.assertFalse(self.package.exists())
+        self.assertFalse(self.state.exists())
+
     def test_refuse_wrong_firmware_and_swapped_usb(self):
-        (self.base / "bin/md5sum").write_text("#!/bin/sh\necho unexpected\n")
+        (self.base / "bin/md5sum").write_bytes(b"#!/bin/sh\necho unexpected\n")
         self.assertIn("不匹配", self.action("install", ok=False))
         with patch.object(installer, "detect", return_value=("adb", "new")):
             with self.assertRaisesRegex(ValueError, "设备已变化"):

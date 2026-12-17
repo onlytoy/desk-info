@@ -71,13 +71,18 @@ install)
         [ -r /tmp/sair_state.json ] || fail '请先用小智控制台初始化设备、部署助手，并等待助手启动。'
     [ ! -e "$state/pending" ] || fail '上次操作中断，请先恢复安装前版本。'
     res=/usr/local/resource/launcher/s800480_style_1
-    if [ "$(digest /usr/bin/launcher)" != 53896a492dba21bf0e6471239eb78777 ] ||
-       [ "$(digest "$res/launcher.res")" != a94a465260f88f822f66dacc2e83e6c2 ] ||
-       [ "$(digest "$res/launcher_zh_CN.str")" != 2c0c765b4d7d8ae1563106dce0e3cb83 ]; then
+    if [ "$(digest "$res/launcher.res")" = a94a465260f88f822f66dacc2e83e6c2 ] &&
+       [ "$(digest "$res/launcher_zh_CN.str")" = 2c0c765b4d7d8ae1563106dce0e3cb83 ]; then
+        # Accept different stock builds, but not a different running desktop.
+        pid=$(pidof launcher | awk 'NF == 1 {print $1}')
+        [ -n "$pid" ] && [ -x /usr/bin/launcher ] && [ -s /usr/bin/launcher ] &&
+            cmp -s /usr/bin/launcher "/proc/$pid/exe" ||
+            fail '无法确认当前运行的桌面，请等原厂桌面启动后重试。'
+    else
         accepted && cmp -s /usr/bin/launcher "$runtime/run-launcher" &&
             cmp -s "$res/launcher.res" "$runtime/launcher.res" &&
             cmp -s "$res/launcher_zh_CN.str" "$runtime/launcher_zh_CN.str" ||
-            fail '固件或正在运行的桌面与本版本不匹配。'
+            fail '桌面资源或正在运行的桌面与本版本不匹配。'
     fi
     mode=hook
     if [ -e "$root/start_desk.sh" ]; then

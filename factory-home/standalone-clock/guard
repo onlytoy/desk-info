@@ -1,7 +1,6 @@
 #!/bin/sh
 cd /tmp/desk-clock-canary-20261123 || exit 1
 exec >>guard.log 2>&1
-stock=53896a492dba21bf0e6471239eb78777
 stock_res=a94a465260f88f822f66dacc2e83e6c2
 stock_strings=2c0c765b4d7d8ae1563106dce0e3cb83
 candidate=e68708ccad6b55ed3174b03dc37830db
@@ -81,6 +80,14 @@ restore() {
     touch finished
 }
 ml=0; ms=0; mr=0; stopped=0; weather=; cache_was_missing=0
+# Pin this boot's original executable before any bind mount. Recovery and
+# stop_launcher must use this device's identity, even on a different build.
+stock=$(hash /usr/bin/launcher)
+if [ "${#stock}" -ne 32 ] || [ "$stock" = "$candidate" ] || [ ! -x /usr/bin/launcher ]; then
+    echo 'cannot identify original launcher'
+    touch finished
+    exit 1
+fi
 trap restore EXIT
 trap 'exit 1' HUP INT TERM
 old=$(launcher_pid); desk=$(pidof desk-info); voice=$(pidof sair)
