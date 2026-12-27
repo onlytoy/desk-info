@@ -42,6 +42,11 @@ def create(panel=None):
             if not self.local_request():
                 return
             path = self.path.partition("?")[0]
+            if path == "/desk-clock/preview.png":
+                preview = HERE / "preview.png"
+                if not preview.is_file():
+                    preview = HERE.parent / "factory-home/clock-faces/images/live-space.png"
+                return self.reply(200, preview.read_bytes(), "image/png")
             if path == "/desk-clock" or (not panel and path == "/"):
                 page = (HERE / "index.html").read_text(encoding="utf-8")
                 back = '<p><a href="/">返回小智控制台</a></p>' if panel else ""
@@ -79,7 +84,7 @@ def create(panel=None):
                 try:
                     if data["action"] == "detect":
                         _, serial = detect()
-                        result = dict(serial=serial, message="USB 已连接，可以检查状态或安装时钟。")
+                        result = dict(serial=serial, message="USB 已连接。核对上方序列号后即可安装或检查状态。")
                     else:
                         result = dict(message=perform(data["action"], data["serial"]))
                 finally:

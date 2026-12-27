@@ -202,7 +202,12 @@ static int addr(int fd,struct in_addr *a,struct in_addr *mask){
  return mask->s_addr!=0;
 }
 int main(void){
- signal(SIGPIPE,SIG_IGN);page_size=load(ROOT "index.html",page,sizeof(page));
+ signal(SIGPIPE,SIG_IGN);
+#ifdef CLOCK_USB
+ page_size=load("/var/upgrade/desk-clock-standalone/index.html",page,sizeof(page));
+#else
+ page_size=load(ROOT "index.html",page,sizeof(page));
+#endif
  if(page_size<=0||page_size==sizeof(page))return 1;
  if(load(PINFILE,pin,9)!=8){
   unsigned u;if(load("/dev/urandom",&u,4)!=4)return 2;

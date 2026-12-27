@@ -1,29 +1,45 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>独立时钟桌面 · USB 安装</title>
+<link rel="icon" href="data:,"><title>智伴 1X · USB 时钟安装器</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#182e36;font:16px/1.65 system-ui,sans-serif}
-main{max-width:730px;margin:8vh auto;padding:0 24px}h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;margin:0}h2{font-size:18px;margin:0 0 9px}
-p{margin:8px 0 22px}section{background:white;border:1px solid #cbd7db;border-radius:14px;padding:22px;margin:14px 0}
-button{font:inherit;font-weight:600;border:1px solid #91aaaf;border-radius:7px;padding:8px 15px;background:#fff;color:#163e46;cursor:pointer;margin:3px 5px 3px 0}
-.primary{background:#14695e;color:white;border-color:#14695e}button:disabled{opacity:.48;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#2e5258;font:inherit;margin:8px 0 0}
-small{color:#526970}a{color:#075952}
+*{box-sizing:border-box}body{margin:0;background:#edf2f2;color:#132e35;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:886px;margin:4vh auto;padding:0 20px 30px}h1{font-size:clamp(26px,3.8vw,38px);letter-spacing:-.03em;margin:.2em 0;font-weight:750}
+h2{font-size:19px;display:flex;align-items:center;gap:10px;margin:0 0 8px}
+h2 b{background:#e2f4ee;color:#14695e;display:inline-grid;place-items:center;font-size:14px;width:27px;height:27px;border-radius:50%}
+header,section{border-radius:19px;padding:21px 27px;margin:14px 0}
+header{background:#0d323a;color:#fcfffc;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 30px}
+header img{width:38%;border-radius:14px;box-shadow:0 0 0 1px #ffffff25}
+header small{letter-spacing:.02em;color:#98ecd4}header p{margin:0;color:#dcecea;font-size:15px}
+section{background:white;border:1px solid #d7e0e1}section p{margin:6px 0;color:#395561;font-size:15px}
+button{font:inherit;font-weight:620;border:1px solid #9aafaf;border-radius:10px;padding:9px 18px;background:#fff;color:#164c49;cursor:pointer;margin:9px 9px 0 0}
+button:enabled:hover{background:#e2f4ee}.primary,.primary:enabled:hover{background:#106a5b;color:white;border-color:#106a5b}.primary:enabled:hover{background:#095247}
+button:disabled{opacity:.48;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#21484c;font:inherit;margin:7px 0 0}
+small{color:#526970}a{color:#075952}#serial{overflow-wrap:anywhere}#result[data-error=true]{color:#a33125}
+#report{border-left:4px solid #268e79}#report h2{font-size:16px}
+@media(max-width:650px){main{margin:1vh auto;padding:0 12px}header,section{padding:17px}header{display:block}header img{margin-top:16px;width:100%}button{padding:9px 11px;font-size:15px}#serial{display:block;margin-top:7px}}
 </style>
 <main>
 <!--PANEL_LINK-->
-<h1>独立时钟桌面</h1><p>智伴 1X（GS705B） · USB 自动选版 v1.1.0 · 时钟版本 2026.11.29</p>
-<section><h2>连接机器人</h2>请先用小智控制台部署助手，再用 USB 数据线连接一台设备。<br>
+<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.2</small><h1>双页时钟桌面</h1>
+<p>四款首页 · 三天预报 · 网络电台 · 每日闹钟</p><p>支持手机管理，重启保留设置。</p></div>
+<img alt="星球伙伴时钟实机画面" src="/desk-clock/preview.png"></header>
+<section><h2><b>1</b>连接机器人</h2>
+<p>用 USB 数据线连接一台智伴 1X，保持供电。等桌面和语音启动后，检测并核对设备。</p>
 <button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
-<section><h2>安装与恢复</h2><strong>安装时自动选择版本。</strong>原厂桌面匹配时安装正式版。仅主程序版本不同时自动安装兼容测试版。资源不匹配会停止安装。<br><small>兼容测试版可能显示异常。首次安装会保留原时钟目录，需要时可通过 USB 恢复并重启。</small><br>
+<section><h2><b>2</b>安装与恢复</h2>
+<p>原厂桌面可直接安装，保留原厂语音或已部署的小智。已有 USB 时钟可直接更新。</p>
+<p>主程序和资源匹配时选正式版保护脚本，仅主程序不同会选兼容测试版。资源不匹配时停止写入。整合包为预发布版。</p>
 <button class="primary" id="install" disabled>安装或更新</button><button id="status" disabled>检查运行状态</button><button id="restore" disabled>恢复安装前版本</button></section>
-<section aria-live="polite"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
+<section aria-live="polite" id="report"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
+<small>写入成功后正常重启，约两分钟后再次检测并检查运行状态。恢复会回到首次 USB 安装前的桌面，保留个人设置。</small>
 </main>
 <script>
 let serial = '';
 const buttons = [...document.querySelectorAll('button')];
 const byId = id => document.getElementById(id);
 async function action(id) {
-  if (['install','restore'].includes(id) && !confirm(byId(id).textContent + '？设备 ' + serial)) return;
+  if (['install','restore'].includes(id) && !confirm(byId(id).textContent + '？设备 ' + serial + (id === 'install' ? '\n将安装预发布版。固件仅主程序不同时自动使用兼容测试版，可能出现显示异常。请保持供电。' : '\n将恢复到首次 USB 安装前的桌面。'))) return;
+  byId('result').dataset.error = 'false';
   buttons.forEach(b => b.disabled = true);
   byId('result').textContent = id === 'install' ? '正在核对桌面并自动选择版本，请保持 USB 连接…' : '正在处理，请保持 USB 连接…';
   if (id === 'detect') {serial = ''; byId('serial').textContent = '等待检测';}
@@ -33,7 +49,7 @@ async function action(id) {
     if (!response.ok) throw Error(data.message || '请求失败');
     if (id === 'detect') {serial = data.serial; byId('serial').textContent = serial;}
     byId('result').textContent = data.message;
-  } catch (e) {byId('result').textContent = e.message;}
+  } catch (e) {byId('result').dataset.error = 'true';byId('result').textContent = e.message;}
   finally {buttons.forEach(b => b.disabled = b.id !== 'detect' && !serial);}
 }
 buttons.forEach(b => b.onclick = () => action(b.id));

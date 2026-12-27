@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -8,10 +9,24 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-FILENAME = "desk-clock-standalone-2026.11.29.zip"
-ARCHIVE_SHA = "90965c81d674308e3bdd06c148fcf0ef5747405fb8d68bae03a7dd8797caf2c3"
-COMPAT_GUARD_SHA = "119fad7ab367628a670a8742a4494d4cb2c1931c61399267979c744cddc8d64e"
-FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str libclockcard.so desk-info-weather control".split()
+FILENAME = "desk-clock-runtime-1.2.0-beta.2.zip"
+ARCHIVE_SHA = "d065e024192a5c048cabd8bd50f20dbfbde9f91f1b7da6370a03b83435f5024e"
+FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str control".split()
+EXTRAS = "mobile.gz weather.gz desk-web index.html".split()
+
+
+def stock_voice_guard(guard):
+    # Only replace the assistant-specific probe. Keep the firmware, PID and
+    # recovery checks of the selected stable/compatibility guard intact.
+    old = b'''idle() { [ "$(cat /tmp/sair_state.json)" = '{"state":"Idle"}' ]; }'''
+    new = b'''idle() {
+    [ ! -e /var/upgrade/sair ] && [ ! -e /tmp/sair_state.json ] &&
+    [ "$(readlink /proc/$voice/exe)" = /usr/bin/sair ] &&
+    [ -n "$(pidof manager)" ]
+}'''
+    if guard.count(old) != 1:
+        raise ValueError("无法生成原厂语音保护脚本。")
+    return guard.replace(old, new)
 
 
 def prepare(target):
@@ -20,31 +35,35 @@ def prepare(target):
     if hashlib.sha256(archive.read_bytes()).hexdigest() != ARCHIVE_SHA:
         raise ValueError("时钟包校验失败，请重新下载完整安装包。")
     with zipfile.ZipFile(archive) as z:
-        for name in FILES:
+        for name in FILES + EXTRAS + ["guard.compat"]:
             (target / name).write_bytes(z.read(name))
-    # Both releases have exactly the same payload except for the startup guard.
-    compat = HERE / "guard.compat"
-    if not compat.is_file():
-        compat = HERE.parent / "factory-home/standalone-clock/guard"
-    guard = compat.read_bytes()
-    if hashlib.sha256(guard).hexdigest() != COMPAT_GUARD_SHA:
-        raise ValueError("兼容测试版启动脚本校验失败，请重新下载完整安装包。")
-    (target / "guard.compat").write_bytes(guard)
-    start = HERE / "start-desk.sh"
-    if not start.is_file():
-        start = HERE.parent / "factory-home/standalone-clock/start-desk.sh"
-    shutil.copyfile(start, target / "start-desk.sh")
-    for suffix in ("", ".compat"):
+    runtime = []
+    for name, dest in [("mobile.gz", "libclockcard.so"), ("weather.gz", "desk-info-weather")]:
+        checksum = hashlib.md5(gzip.decompress((target / name).read_bytes())).hexdigest()
+        runtime.append(f"{checksum}  {dest}\n")
+    (target / "RUNTIME").write_bytes("".join(runtime).encode("ascii"))
+    shutil.copyfile(HERE / "start-desk.sh", target / "start-desk.sh")
+    for suffix in ("", ".compat", ".factory", ".compat.factory"):
+        if suffix.endswith(".factory"):
+            guard = (target / ("guard" + suffix[:-8])).read_bytes()
+            (target / ("guard" + suffix)).write_bytes(stock_voice_guard(guard))
         sums = []
-        for name in FILES + ["start-desk.sh"]:
-            source = target / (name + suffix if name == "guard" else name)
-            sums.append(f"{hashlib.md5(source.read_bytes()).hexdigest()}  {name}\n")
+        for name in FILES + EXTRAS + ["start-desk.sh", "RUNTIME"]:
+            path = target / (name + suffix if name == "guard" else name)
+            sums.append(f"{hashlib.md5(path.read_bytes()).hexdigest()}  {name}\n")
         (target / ("MD5SUMS" + suffix)).write_bytes("".join(sums).encode("ascii"))
 
 
 def find_adb():
     name = "adb.exe" if os.name == "nt" else "adb"
-    for root in (HERE, HERE.parent):
+    roots = [HERE, HERE.parent]
+    for var in ("ANDROID_SDK_ROOT", "ANDROID_HOME"):
+        if os.getenv(var):
+            roots.append(Path(os.environ[var]))
+    if os.name == "nt" and os.getenv("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk")
+    roots.extend([Path.home() / "Library/Android/sdk", Path.home() / "Android/Sdk"])
+    for root in roots:
         path = root / "platform-tools" / name
         if path.is_file():
             return str(path)
@@ -64,7 +83,11 @@ def run(args):
 
 def detect():
     adb = find_adb()
-    serial = run([adb, "-d", "get-serialno"]).splitlines()[0]
+    try:
+        lines = run([adb, "-d", "get-serialno"]).splitlines()
+    except ValueError as exc:
+        raise ValueError("请只连接一台已授权的 USB 设备。\n" + str(exc)) from exc
+    serial = lines[0].strip() if lines else ""
     if not serial or serial in ("unknown", "offline"):
         raise ValueError("请用 USB 数据线连接一台智伴，并在控制台确认 ADB 已就绪。")
     return adb, serial

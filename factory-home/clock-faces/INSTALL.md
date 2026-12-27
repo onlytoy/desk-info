@@ -1,5 +1,7 @@
 # 智伴 1X 时钟桌面扩展 v1.2.0-beta.1
 
+> 本页只适用于旧版 beta.1 单独扩展。新用户请使用 [USB 一体包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip) 和[对应的安装说明](../../clock-panel/README.md)，不需要下面的分步操作。
+
 这是面向已有正式版时钟用户的预发布扩展。原厂机请先按 [desk-info 的 USB 安装说明](https://github.com/onlytoy/desk-info#用小智控制台安装时钟) 使用 v1.1.0 自动选版，正常重启并检查运行状态。只有显示「已安装正式版」且「已验证」的标准 USB 安装适用。兼容测试版、其他型号、自定义开机脚本、已有手机管理扩展均不适用。不要跳过校验。
 
 桌面与手机端已在一台 800 × 480 智伴 1X 上手动部署并验证。随包的 USB 扩展安装脚本仅做了模拟目录测试。若需稳定版，请继续使用 v1.1.0。

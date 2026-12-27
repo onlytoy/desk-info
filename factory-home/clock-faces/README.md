@@ -1,6 +1,6 @@
 # 智伴 1X 双页时钟桌面
 
-[下载 v1.2.0-beta.1 预发布扩展](https://github.com/onlytoy/desk-info/releases/tag/clock-faces-v1.2.0-beta.1) · [安装与恢复](INSTALL.md) · [519 个天气地点](城市清单.md) · [稳定版 USB 安装器](../../README.md)
+[下载 v1.2.0-beta.2 USB 一体包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip) · [版本介绍](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md) · [519 个天气地点](城市清单.md)
 
 在时间上点一下就能换风格或颜色。四款首页共用天气、电台、闹钟和颜色设置，上次选中的款式会在重启后保留。
 
@@ -30,9 +30,11 @@
 
 ## 兼容性
 
-桌面和手机网页在智伴 1X（GS705B，800 × 480，小智助手 4.0.7）上通过手动部署验证。USB 扩展脚本在模拟目录通过安装、恢复和拒绝不匹配文件的测试，尚未在其他设备上走完整 USB 流程。只支持由 v1.1.0 管理且通过检查的正式版时钟。首次安装、兼容测试版、其他固件请先看[安装说明](INSTALL.md)。
+桌面和手机网页在智伴 1X（GS705B，800 × 480，小智助手 4.0.7）上通过手动部署验证。v1.2.0-beta.2 一体包支持匹配的原厂桌面直接安装，保留原厂语音或已部署的小智。USB 流程已做模拟测试，尚待原厂机实测。只有[旧版 beta.1 分步扩展](INSTALL.md)需要先装 v1.1.0 正式版。
 
 ## 从源码构建
+
+以下命令准备桌面文件并构建旧版分步扩展。要生成 USB 一体包，完成以下构建后在仓库根目录运行 `py -3 clock-panel/build_runtime.py --zig C:/tools/zig/zig.exe`，核对生成的运行包 SHA-256 与 `clock-panel/installer.py` 的固定值。若自行修改了源码，请在验证改动后相应更新校验值。再运行 `py -3 clock-panel/build_zip.py desk-clock-usb.zip`。
 
 使用 Windows、Python 3.13、Zig 0.13.0。准备 Nunito 可变字体、从本机导出的原厂资源目录（含 gb2312.ttf）、[小智助手](https://github.com/moyu929/xiaozhi-zhiban) 的 device/assistant 目录（含 lib/mbedtls/include 与 lib_sf 的三个 mbedTLS 静态库）。在本目录运行以下命令，按本地位置调整路径。请为构建输出使用独立目录。
 

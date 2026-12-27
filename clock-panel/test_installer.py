@@ -1,3 +1,5 @@
+import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -47,7 +49,7 @@ class DeviceTransaction(unittest.TestCase):
         self.script = self.base / "device.sh"
         source = (installer.HERE / "device.sh").read_text()
         # Redirect device paths to a temporary filesystem. No ADB or robot needed.
-        for path in ["/tmp/", "/var/upgrade", "/usr/bin/launcher", "/usr/local/resource", "/proc/"]:
+        for path in ["/tmp/", "/var/upgrade", "/usr/bin/launcher", "/usr/bin/sair", "/usr/local/resource", "/proc/"]:
             source = source.replace(path, self.base.as_posix() + path)
         self.script.write_bytes(source.encode())
         binaries = self.base / "bin"
@@ -56,6 +58,8 @@ class DeviceTransaction(unittest.TestCase):
         commands = {
             "df": "echo 'fs 10000 100 9900 1% /var/upgrade'",
             "sync": "exit 0",
+            "start-stop-daemon": "exit 0",
+            "readlink": 'echo "' + self.base.as_posix() + '/usr/bin/sair"',
             "pidof": "echo 101",
             "md5sum": """case "$1" in
 */usr/bin/launcher)
@@ -73,9 +77,108 @@ exec """ + f'"{md5sum}" "$@"',
 
     def action(self, name, ok=True):
         r = subprocess.run(["sh", str(self.script), name, self.stage.as_posix()], env=self.env,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", timeout=90)
         self.assertEqual(r.returncode == 0, ok, r.stdout)
         return r.stdout
+
+    def factory(self):
+        for path in (self.hook, self.root / "xwebd", self.root / "boot_watchdog.sh",
+                     self.base / "tmp/sair_state.json"):
+            path.unlink()
+        (self.launcher.parent / "sair").write_bytes(self.running.read_bytes())
+        self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
+
+    def test_factory_usb_direct_repeat_restore(self):
+        self.factory()
+        self.assertIn("保留原厂语音", self.action("install"))
+        self.assertEqual((self.package/"guard").read_bytes(), (self.stage/"guard.factory").read_bytes())
+        self.assertTrue((self.package/".factory-voice").is_file())
+        self.assertTrue((self.package/"desk-web").is_file())
+        self.action("install")
+        self.assertEqual(self.hook.read_text().count("# desk-info-panel"), 1)
+        self.action("restore")
+        self.assertFalse(self.hook.exists())
+        self.assertFalse(self.package.exists())
+        self.assertEqual(self.running.read_bytes(), self.launcher.read_bytes())
+
+    def test_stock_and_assistant_boot(self):
+        # Run the real boot script with simulated daemons and a private filesystem.
+        for stock in (False, True):
+            with self.subTest(stock=stock):
+                if stock:
+                    self.factory()
+                self.action("install")
+                runtime = self.base/"tmp/desk-clock-canary-20261123"
+                if runtime.exists():
+                    shutil.rmtree(runtime)
+                bootstrap = (self.package/"start-desk.sh").read_text(encoding="utf8")
+                for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/"]:
+                    bootstrap = bootstrap.replace(path, self.base.as_posix() + path)
+                fake = """
+sleep() { :; }
+pidof() { case "$1" in desk-web) return 1;; *) echo 101;; esac; }
+start-stop-daemon() {
+    case "$4" in
+        */guard) touch "$runtime/live" "$runtime/accepted" ;;
+        */desk-web) touch "$runtime/web-started" ;;
+        *) return 1 ;;
+    esac
+}
+"""
+                boot = self.base/"test-boot.sh"
+                boot.write_bytes((fake+bootstrap).encode())
+                # MD5 test double fakes factory resource digests only for direct probes.
+                subprocess.run(["sh", str(boot)], env=self.env, check=True, timeout=60)
+                for name in ("keep", "web-started", "desk-web", "libclockcard.so", "desk-info-weather"):
+                    self.assertTrue((runtime/name).is_file(), name)
+                for line in (self.package/"RUNTIME").read_text().splitlines():
+                    digest, name = line.split()
+                    self.assertEqual(hashlib.md5((runtime/name).read_bytes()).hexdigest(), digest)
+                self.assertIn(b"manager_control", (runtime/"guard").read_bytes())
+                self.assertEqual(stock, b"readlink" in (runtime/"guard").read_bytes())
+                self.action("restore")
+
+    def test_upgrade_managed_v11_preserves_preferences_and_restore(self):
+        self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
+        self.action("install")
+        original = installer.HERE.parent/"factory-home/standalone-clock/start-desk.sh"
+        shutil.copyfile(original, self.package/"start-desk.sh")
+        with zipfile.ZipFile(installer.HERE.parent/"factory-home/releases/desk-clock-standalone-2026.11.29.zip") as z:
+            for f in ("guard", "libclockcard.so", "desk-info-weather"):
+                (self.package/f).write_bytes(z.read(f))
+        prefs = self.root/"desk-mobile"
+        prefs.mkdir()
+        (prefs/"face").write_bytes(b"3\n")
+        (self.root/"desk-clock-city").write_bytes(b"320\n")
+        self.action("install")
+        self.assertEqual(self.hook.read_text().count("# desk-info-panel"),1)
+        self.assertTrue((self.package/"weather.gz").exists())
+        self.action("restore")
+        self.assertEqual((prefs/"face").read_bytes(),b"3\n")
+        self.assertEqual((self.root/"desk-clock-city").read_bytes(),b"320\n")
+        self.assertFalse(self.package.exists())
+
+    def test_factory_refuses_custom_hook_or_partial_assistant(self):
+        self.factory()
+        self.hook.write_bytes(b"#!/bin/sh\n# custom\n")
+        self.assertIn("自定义", self.action("install", ok=False))
+        self.hook.unlink()
+        (self.root / "sair").write_bytes(b"custom")
+        self.assertIn("原厂语音", self.action("install", ok=False))
+        self.assertFalse(self.package.exists())
+        self.assertFalse(self.hook.exists())
+
+    def test_out_of_space_and_corrupt_mobile(self):
+        self.factory()
+        path = self.base/"bin/df"
+        old = path.read_bytes()
+        path.write_bytes(old.replace(b"9900", b"10"))
+        self.assertIn("空间不足", self.action("install", ok=False))
+        path.write_bytes(old)
+        (self.stage/"mobile.gz").write_bytes(b"bad-data")
+        self.action("install", ok=False)
+        self.assertFalse(self.hook.exists())
+        self.assertFalse(self.package.exists())
 
     def test_first_install_update_and_restore(self):
         old = self.hook.read_text()
@@ -118,6 +221,25 @@ exec """ + f'"{md5sum}" "$@"',
         self.assertFalse(self.package.exists())
         self.assertFalse(self.state.exists())
 
+    def test_standalone_guard_preserves_firmware_and_recovery_checks(self):
+        for suffix in ("", ".compat"):
+            regular = (self.stage/("guard"+suffix)).read_bytes()
+            stock = (self.stage/("guard"+suffix+".factory")).read_bytes()
+            self.assertEqual(stock, installer.stock_voice_guard(regular))
+            self.assertIn(b'readlink /proc/$voice/exe', stock)
+            self.assertIn(b'/usr/bin/sair', stock)
+            self.assertIn(b'trap restore EXIT', stock)
+            self.assertIn(b'[ "$(pidof sair)" = "$voice" ]', stock)
+            self.assertIn(b'stock_res=a94a465260f88f822f66dacc2e83e6c2', stock)
+
+    def test_factory_keeps_unrelated_changes_to_boot_file(self):
+        self.factory()
+        self.action("install")
+        with self.hook.open("ab") as hook:
+            hook.write(b"# owner edit\n")
+        self.action("restore")
+        self.assertEqual(self.hook.read_bytes(), b"#!/bin/sh\n# owner edit\n")
+
     def test_running_clock_keeps_its_version(self):
         # A live clock masks the original launcher and both of its resources.
         runtime = self.base / "tmp/desk-clock-canary-20261123"
@@ -129,6 +251,12 @@ exec """ + f'"{md5sum}" "$@"',
         res.mkdir(parents=True)
         for name in installer.FILES:
             shutil.copyfile(self.stage / name, runtime / name)
+        for filename, dest in (("mobile.gz","libclockcard.so"),("weather.gz","desk-info-weather")):
+            (runtime / dest).write_bytes(gzip.decompress((self.stage/filename).read_bytes()))
+        shutil.copyfile(self.stage/"desk-web", runtime/"desk-web")
+        (self.base/"proc/102").mkdir()
+        shutil.copyfile(self.stage/"desk-web", self.base/"proc/102/exe")
+        (self.base/"bin/pidof").write_bytes(b'#!/bin/sh\nif [ "$1" = desk-web ]; then echo 102; else echo 101; fi\n')
         shutil.copyfile(runtime / "run-launcher", self.launcher)
         for name in ("launcher.res", "launcher_zh_CN.str"):
             shutil.copyfile(runtime / name, res / name)
@@ -170,7 +298,7 @@ exec """ + f'"{md5sum}" "$@"',
         # Do not run any device executables or signal real processes.
         (self.stage / "desk-info-weather").write_bytes(b"#!/bin/sh\nexit 0\n")
         (self.stage / "desk-info-weather").chmod(0o755)
-        guard = (self.stage / "guard.compat").read_text()
+        guard = (self.stage / "guard.compat").read_text(encoding="utf8")
         guard = guard.replace("/tmp/desk-clock-canary-20261123", "STAGE_PATH")
         for path in ["/tmp/", "/usr/bin/launcher", "/proc/", "/sys/", "/dev/mqueue/", "/usr/local/resource"]:
             guard = guard.replace(path, self.base.as_posix() + path)
@@ -239,6 +367,8 @@ class BrowserEntry(unittest.TestCase):
         page = urllib.request.urlopen(url).read().decode()
         self.assertIn("安装或更新", page)
         self.assertIn("自动选版", page)
+        self.assertIn("v1.2.0-beta.2", page)
+        self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()
         with self.assertRaises(urllib.error.HTTPError) as err:

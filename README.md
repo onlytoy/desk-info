@@ -1,34 +1,30 @@
 # desk-info — 横屏信息台
 
 智伴教育机器人 1X（GS705B）的**独立桌面信息台**程序，直接绘制 `/dev/fb0` 帧缓冲，
-在小智助手空闲时接管显示，唤醒后把画面交回原厂界面。天气无需第三方 API Key。
+支持原厂语音环境和已部署小智助手的设备。天气无需第三方 API Key。
 
 ## 用小智控制台安装时钟
 
-**[下载 USB 时钟安装包 v1.1.0（自动选版 ZIP）](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.1.0/desk-clock-usb-v1.1.0.zip)** · [版本说明](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.1.0)
+**[下载四款首页 USB 一体包 v1.2.0-beta.2（预发布版）](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip)** · [版本说明和截图](VERSION.md) · [安装与恢复](clock-panel/README.md)
 
-**只需下载一个安装包。** 点击「安装或更新」后，安装器会自动核对原厂桌面。完全匹配时安装正式版，仅 `launcher` 主程序不同时自动安装兼容测试版。若桌面资源不匹配，安装器会停止写入。旧版曾提示“固件或正在运行的桌面与本版本不匹配”的用户，退出旧安装器后换用这个整合包即可重试。[自动选版规则与恢复步骤](factory-home/releases/README.md#安装失败时如何选包)
+原厂桌面可直接安装，保留原厂语音，无需先部署小智或旧版时钟。已使用小智与 USB 时钟的用户也可直接更新。新桌面包含四款时钟、七种颜色、三天预报、全国 519 个天气地点、网络电台、每日闹钟和手机管理。
 
-> **预发布体验**　已有正式版时钟的用户可查看[四款首页、三天预报、网络电台和手机管理](factory-home/clock-faces/README.md)。这是可选扩展，仅适用于 v1.1.0 管理的正式版。首次安装请使用上方稳定版 USB 安装包。
+![切换时钟风格与颜色](factory-home/clock-faces/images/live-picker.png)
 
-整合包适用于智伴 1X（GS705B）。电脑需要 Python 3.8+ 和 ADB。首次使用小智的用户，请先按上游说明初始化设备、部署助手，用 USB 数据线连接并确认控制台能识别机器人。如果开启了助手的独立待机表情，请先关闭。 [小智控制台与 USB 准备说明](https://github.com/moyu929/xiaozhi-zhiban#readme)
+1. **准备电脑。** 需要 Python 3.8+、可用的 ADB 和 USB 数据线。完整解压新版 ZIP。可独立使用，也可将整个 `clock-panel` 放在小智控制台的 `panel` 旁边。不要与旧目录混用。
+2. **启动。** Windows 双击 `clock-panel/start.cmd`，macOS 双击 `start.command`，Linux 在该目录执行 `python3 start.py`。如果打开了小智控制台，点右上角「时钟桌面」。
+3. **安装或升级。** 连接一台智伴，待设备启动完成，点「检测 USB 设备」，核对序列号，点「安装或更新」。自动选择对应的保护脚本。脚本或资源无法识别时会停止安装。
+4. **重启和检查。** 写入成功后正常重启，等待约两分钟，再检测并点「检查运行状态」。点时间换首页，点天气看预报，左滑点「手机管理」。异常时通过 USB 选择「恢复安装前版本」并正常重启。
 
-1. **解压到控制台目录。** 如有旧安装器，先移走旧的 `clock-panel` 文件夹。把 ZIP 里的整个 `clock-panel` 文件夹放到小智控制台根目录，与 `panel`、`platform-tools` 同级。
-2. **打开安装入口。** 在 `clock-panel` 文件夹里，Windows 双击 `start.cmd`，macOS 双击 `start.command`，Linux 运行 `python3 start.py`。在自动打开的小智控制台右上角点 **时钟桌面**。使用这个启动器打开的控制台才会显示该入口。若单独解压运行，会直接打开时钟安装页，此时 ADB 需在 PATH 或安装器的 `platform-tools` 文件夹中。
-3. **安装。** 点 **检测 USB 设备**，核对序列号，再点 **安装或更新**。操作结果会显示实际选用的版本。看到“安装包已校验并写入”后，等助手空闲并正常重启机器人。
-4. **验收。** 等助手空闲约两分钟，点 **检查运行状态**。看到“已验证”后，再看屏幕是否显示时钟、唤醒后能否正常对话。要撤回时，点 **恢复安装前版本** 并正常重启。多次更新后仍可恢复到首次使用安装器前的状态。
+**验证范围**　新版桌面功能已在一台运行小智助手的设备上手动部署验证。整合包的原厂直装及恢复流程目前通过模拟测试，尚待未改装设备实测。固件仅主程序不同时会选择兼容测试版保护脚本，可能出现显示异常。详见[选版和故障排查](factory-home/releases/README.md#安装失败时如何选包)。
 
-**电脑上的安装页**。检测到 USB 设备后，安装、检查和恢复按钮会亮起。
+![USB 双页时钟安装界面](docs/images/clock-usb-faces.png)
 
-![电脑浏览器中的独立时钟安装页，包含检测 USB 设备、安装或更新、检查运行状态和恢复按钮](docs/images/clock-usb-installer.png)
-
-**机器人上的时钟效果**。下图为 2026.11.29 版在智伴 1X 上的屏幕截图。左上角显示城市和天气，底部可进入文件管理和设置。
-
-![智伴 1X 时钟实机截图，显示深圳天气、大字时间、日期和设置入口](factory-home/standalone-clock/device-108-key-lights-after-timeout.png)
+已有小智助手、希望继续使用经典时钟的用户可下载 [USB 稳定版 v1.1.0](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.1.0/desk-clock-usb-v1.1.0.zip)。已正常运行的设备无需更换。[小智控制台与 USB 准备说明](https://github.com/moyu929/xiaozhi-zhiban#readme)
 
 ## 独立时钟桌面的部署基线
 
-下一次部署采用 2026.11.29 实机验收版。发布记录包含固定安装包、文件校验和恢复方法。 [当前发布记录](factory-home/releases/README.md)
+旧版单页时钟的部署基线为 2026.11.29。[基础时钟发布记录](factory-home/releases/README.md) · [双页版本记录](VERSION.md)
 
 ## 目标设备
 
