@@ -1,0 +1,9 @@
+__pycache__/
+*.so
+*.gz
+desk-web
+national.h
+face?.png
+space.svg
+lake.svg
+*.zip
