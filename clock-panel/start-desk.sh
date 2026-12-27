@@ -12,10 +12,18 @@ fallback() {
 
 [ -e "$runtime" ] && exit 0
 (cd "$package" && md5sum -c MD5SUMS) || fallback 'Clock files damaged'
-ready=0
+# Charger power can run test.sh hours before the power button starts the apps.
+echo "$(date +%T) Waiting for launcher and idle voice"
 stable=0
 last=
-for n in $(seq 1 120); do
+while :; do
+    [ ! -e "$runtime" ] && [ -d "$package" ] || exit 0
+    [ ! -e /var/upgrade/.desk-info-panel-v1/voice-disabled ] || exit 0
+    if [ ! -e "$package/.factory-voice" ] && [ ! -s /tmp/sair_state.json ]; then
+        last=
+        sleep 5
+        continue
+    fi
     voice=$(pidof sair)
     launcher=$(pidof launcher)
     if [ -n "$voice" ] && [ -n "$launcher" ]; then
@@ -24,21 +32,28 @@ for n in $(seq 1 120); do
                [ "$(readlink /proc/$voice/exe)" = /usr/bin/sair ] &&
                [ -n "$(pidof manager)" ] && [ "$last" = "$voice/$launcher" ]; then
                 stable=$((stable+1))
-                if [ "$stable" -ge 8 ]; then ready=1; break; fi
+                if [ "$stable" -ge 8 ]; then break; fi
             else
                 stable=0
             fi
         elif [ "$(cat /tmp/sair_state.json 2>/dev/null)" = '{"state":"Idle"}' ]; then
-            ready=1
-            break
+            [ "$last" != "$voice/$launcher" ] || break
+            last="$voice/$launcher"
+            sleep 2
+            continue
         fi
     else
         stable=0
     fi
-    last="$voice/$launcher"
-    sleep 1
+    if [ -n "$voice" ] && [ -n "$launcher" ] && [ -e "$package/.factory-voice" ]; then
+        last="$voice/$launcher"
+        sleep 1
+    else
+        last=
+        sleep 5
+    fi
 done
-[ "$ready" = 1 ] || fallback 'Voice or launcher did not become ready'
+echo "$(date +%T) Ready launcher=$launcher voice=$voice"
 mkdir "$runtime" || exit 1
 mkdir -p "$prefs" || fallback 'Could not open preferences'
 for file in guard run-launcher launcher launcher.res launcher_zh_CN.str control desk-web; do

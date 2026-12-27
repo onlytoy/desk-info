@@ -40,6 +40,9 @@ def prepare(target):
     with zipfile.ZipFile(archive) as z:
         for name in FILES + EXTRAS + ["guard.compat"]:
             (target / name).write_bytes(z.read(name))
+    shutil.copyfile(HERE / "voice-guard.sh", target / "voice-guard.sh")
+    checksum = hashlib.md5((target / "voice-guard.sh").read_bytes()).hexdigest()
+    (target / "voice-guard.md5").write_bytes(checksum.encode("ascii"))
     runtime = []
     for name, dest in [("mobile.gz", "libclockcard.so"), ("weather.gz", "desk-info-weather")]:
         checksum = hashlib.md5(gzip.decompress((target / name).read_bytes())).hexdigest()
@@ -64,9 +67,7 @@ def prepare_voice(target):
         raise ValueError("小智语音包校验失败，请重新下载完整安装包。")
     with zipfile.ZipFile(archive) as z:
         (target / "sair").write_bytes(z.read("sair"))
-    shutil.copyfile(HERE / "voice-guard.sh", target / "voice-guard.sh")
-    checksum = hashlib.md5((target / "voice-guard.sh").read_bytes()).hexdigest()
-    (target / "voice-guard.md5").write_bytes(checksum.encode("ascii"))
+
 
 
 def activation_message(raw):

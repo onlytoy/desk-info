@@ -1,5 +1,11 @@
 # 独立时钟桌面发布记录
 
+## v1.2.0-beta.4 · 接电后延迟开机修复
+
+[下载 Windows x64 安装包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip) · [版本记录](../../VERSION.md)
+
+插电后可以稍晚再按开机键。原厂语音和小智都支持延迟开机。安装过 beta.3 的用户选「只装或更新桌面」，无需重装语音。
+
 ## v1.2.0-beta.3 · Windows 免配置版
 
 [下载 Windows x64 整合包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip) · [版本记录](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md)

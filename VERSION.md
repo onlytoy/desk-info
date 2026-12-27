@@ -1,5 +1,14 @@
 # 智伴 1X 时钟桌面版本记录
 
+## v1.2.0-beta.4 · 修复接电后延迟开机
+
+**[下载 Windows x64 免配置版](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip)** · [SHA-256](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip.sha256) · [安装与恢复](clock-panel/README.md)
+
+- 设备接电后可能只进入充电状态。旧版本在电源键按下前就可能用完两分钟等待时间。现在后台会等待实际开机和语音就绪，再切换桌面。启动后的校验和异常回退继续生效。
+- 本包安装的小智会在系统桌面进程出现后才开始统计短时间重启次数。升级旧保护脚本时清除旧计数。
+- 已装 beta.3 的用户完整解压到新目录，双击 `clock-panel/start.cmd`，选「只装或更新桌面」。无需重装或重新绑定小智。
+- 本版沿用小智 4.1.5 和四款时钟。智伴 1X 手动部署版已实测重启。USB 包对原厂语音和小智模拟了延迟一小时开机。
+
 ## v1.2.0-beta.3 · Windows 免配置安装和可选小智 AI
 
 **[下载 desk-clock-usb-windows-x64-v1.2.0-beta.3.zip](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip)** · [SHA-256](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip.sha256) · [安装与恢复](clock-panel/README.md)

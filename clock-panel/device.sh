@@ -248,11 +248,20 @@ install|install-ai)
     echo "$variant" > "$state/new/.desk-info-panel"
     if [ "$add_voice" = 1 ]; then
         cp "$stage/sair" "$state/sair.new"
+        [ "$(digest "$state/sair.new")" = "$voice_sum" ] || fail '小智语音校验失败。'
+        chmod 755 "$state/sair.new"
+    fi
+    if [ "$mode" = bundled ]; then
         cp "$stage/voice-guard.sh" "$state/guard.new"
-        [ "$(digest "$state/sair.new")" = "$voice_sum" ] &&
             [ "$(digest "$state/guard.new")" = "$(cat "$stage/voice-guard.md5")" ] ||
             fail '小智语音或启动保护脚本校验失败。'
-        chmod 755 "$state/sair.new" "$state/guard.new"
+        chmod 755 "$state/guard.new"
+        if [ "$add_voice" = 0 ]; then
+            [ ! -L "$state/voice-guard.sh" ] && {
+                [ "$(digest "$state/voice-guard.sh")" = 2d37fd17fdd4c2537eac8e5273769f49 ] ||
+                cmp -s "$state/guard.new" "$state/voice-guard.sh"
+            } || fail '小智保护脚本已被修改，保留现有版本。'
+        fi
     fi
     if [ "$mode" = factory ] || [ "$mode" = bundled ]; then
         if [ "$mode" = bundled ]; then ai_hook; else factory_hook; fi > "$state/hook.new"
@@ -279,8 +288,13 @@ install|install-ai)
     if [ -f "$package/.desk-info-panel" ]; then mv "$package" "$state/old"
     elif [ -d "$package" ]; then mv "$package" "$state/original"; fi
     mv "$state/new" "$package"
-    if [ "$add_voice" = 1 ]; then
+    if [ "$mode" = bundled ]; then
+        if [ "$add_voice" = 0 ] && ! cmp -s "$state/guard.new" "$state/voice-guard.sh"; then
+            rm -f "$state/short-boots"
+        fi
         mv "$state/guard.new" "$state/voice-guard.sh"
+    fi
+    if [ "$add_voice" = 1 ]; then
         echo "$voice_sum" > "$state/voice.md5"
     fi
     if [ -f "$state/hook.new" ]; then mv "$state/hook.new" "$hook"; fi

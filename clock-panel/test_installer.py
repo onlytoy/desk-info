@@ -161,11 +161,13 @@ exec """ + f'"{md5sum}" "$@"',
                 for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/"]:
                     bootstrap = bootstrap.replace(path, self.base.as_posix() + path)
                 fake = """
-sleep() { :; }
-pidof() { case "$1" in desk-web) return 1;; *) echo 101;; esac; }
+# Simulate one hour on charger power and reject startup before the button.
+ticks=0
+sleep() { ticks=$((ticks+$1)); if [ "$ticks" = 5 ]; then ticks=3595; fi; if [ "$ticks" -gt 3700 ]; then exit 2; fi; }
+pidof() { case "$1" in desk-web) return 1;; *) [ "$ticks" -ge 3600 ] && echo 101;; esac; }
 start-stop-daemon() {
     case "$4" in
-        */guard) touch "$runtime/live" "$runtime/accepted" ;;
+        */guard) [ "$ticks" -ge 3602 ] || exit 1; touch "$runtime/live" "$runtime/accepted" ;;
         */desk-web) touch "$runtime/web-started" ;;
         *) return 1 ;;
     esac
@@ -424,7 +426,7 @@ class BrowserEntry(unittest.TestCase):
         self.assertIn("只装或更新桌面", page)
         self.assertIn("桌面＋小智 AI", page)
         self.assertIn("自动选版", page)
-        self.assertIn("v1.2.0-beta.3", page)
+        self.assertIn("v1.2.0-beta.4", page)
         self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()

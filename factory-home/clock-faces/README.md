@@ -1,6 +1,6 @@
 # 智伴 1X 双页时钟桌面
 
-[下载 v1.2.0-beta.3 Windows x64 免配置版](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip) · [版本介绍](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md) · [519 个天气地点](城市清单.md)
+[下载 v1.2.0-beta.4 Windows x64 免配置版](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip) · [版本介绍](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md) · [519 个天气地点](城市清单.md)
 
 在时间上点一下就能换风格或颜色。四款首页共用天气、电台、闹钟和颜色设置，上次选中的款式会在重启后保留。
 
@@ -30,7 +30,7 @@
 
 ## 兼容性
 
-桌面和手机网页在智伴 1X（GS705B，800 × 480，小智助手 4.0.7）上通过手动部署验证。v1.2.0-beta.3 支持匹配的原厂桌面直接安装，可保留现有语音，原厂语音用户也可选装小智 4.1.5。USB 流程已做模拟测试，尚待原厂机实测。只有[旧版 beta.1 分步扩展](INSTALL.md)需要先装 v1.1.0 正式版。
+桌面和手机网页在智伴 1X（GS705B，800 × 480，小智助手 4.0.7）上通过手动部署验证。v1.2.0-beta.4 支持匹配的原厂桌面直接安装，可保留现有语音，原厂语音用户也可选装小智 4.1.5。USB 流程已做模拟测试，尚待原厂机实测。只有[旧版 beta.1 分步扩展](INSTALL.md)需要先装 v1.1.0 正式版。
 
 ## 从源码构建
 

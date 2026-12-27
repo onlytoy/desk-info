@@ -13,9 +13,15 @@ case "$n" in
     3) mv "$voice" "$state/voice-disabled"; sync; exit 0 ;;
     *) n=1 ;;
 esac
-echo "$n" > "$state/short-boots"
-sync
 (
+    # Only count actual starts. A charging-only session has no launcher.
+    while [ -z "$(pidof launcher)" ]; do
+        [ -f "$state/voice.md5" ] && [ -x "$voice" ] || exit 0
+        sleep 5
+    done
+    [ -f "$state/voice.md5" ] || exit 0
+    echo "$n" > "$state/short-boots"
+    sync
     sleep 120
     if [ -s /tmp/sair_state.json ] && [ -n "$(pidof sair)" ]; then
         rm -f "$state/short-boots"

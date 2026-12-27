@@ -1,8 +1,10 @@
-# 智伴 1X 双页时钟 · USB 自动选版 v1.2.0-beta.3
+# 智伴 1X 双页时钟 · USB 自动选版 v1.2.0-beta.4
 
 适用智伴 1X（GS705B，800 × 480）。这是预发布版。下载一个整合 ZIP 即可，原厂桌面无需先装旧时钟、单独扩展或小智助手。请完整解压，不要在压缩包内运行。
 
 ![星球伙伴时钟](../factory-home/clock-faces/images/live-space.png)
+
+本版修复接电后很久才按开机键时停留在原厂桌面的问题。旧版用户可直接选「只装或更新桌面」。
 
 ## Windows 10 / 11 x64 免配置安装
 
@@ -34,7 +36,7 @@ Windows 版内置 Python 和 ADB，电脑安装过程不需下载依赖。需要
 
 在应用页顶端点「手机管理」，手机连接同一可信 Wi-Fi，打开屏幕上的地址并输入八位配对码。管理页使用局域网 HTTP，切勿转发到公网。天气、电台需联网，日常使用不需要电脑。时钟使用设备的系统时间。
 
-[完整版本说明和截图](https://github.com/onlytoy/desk-info/blob/clock-panel-v1.2.0-beta.3/VERSION.md) · [问题反馈](https://github.com/onlytoy/desk-info/issues)
+[完整版本说明和截图](https://github.com/onlytoy/desk-info/blob/clock-panel-v1.2.0-beta.4/VERSION.md) · [问题反馈](https://github.com/onlytoy/desk-info/issues)
 
 ## 组件来源与构建
 

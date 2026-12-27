@@ -5,7 +5,7 @@
 
 ## Windows 双击安装时钟和可选的小智 AI
 
-**[下载 Windows 10 / 11 x64 免配置版 v1.2.0-beta.3](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip)** · [版本说明和截图](VERSION.md) · [安装与恢复](clock-panel/README.md)
+**[下载 Windows 10 / 11 x64 免配置版 v1.2.0-beta.4](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip)** · [版本说明和截图](VERSION.md) · [安装与恢复](clock-panel/README.md)
 
 这个预发布版内置 Python 和 ADB。匹配的原厂桌面可直装，已有 USB 时钟可更新。包含四款时钟、七种颜色、三天预报、全国 519 个天气地点、网络电台、每日闹钟和手机管理。
 
