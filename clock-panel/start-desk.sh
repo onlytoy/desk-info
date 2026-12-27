@@ -1,4 +1,5 @@
 #!/bin/sh
+[ ! -e /var/upgrade/.desk-info-panel-v1/voice-disabled ] || exit 0
 package=/var/upgrade/desk-clock-standalone
 prefs=/var/upgrade/desk-mobile
 runtime=/tmp/desk-clock-canary-20261123

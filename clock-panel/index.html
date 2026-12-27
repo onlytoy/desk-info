@@ -20,25 +20,35 @@ small{color:#526970}a{color:#075952}#serial{overflow-wrap:anywhere}#result[data-
 </style>
 <main>
 <!--PANEL_LINK-->
-<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.2</small><h1>双页时钟桌面</h1>
-<p>四款首页 · 三天预报 · 网络电台 · 每日闹钟</p><p>支持手机管理，重启保留设置。</p></div>
+<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.3</small><h1>双页时钟桌面</h1>
+<p>四款首页 · 三天预报 · 网络电台 · 每日闹钟</p><p>手机管理 · 可选小智 AI 语音</p></div>
 <img alt="星球伙伴时钟实机画面" src="/desk-clock/preview.png"></header>
 <section><h2><b>1</b>连接机器人</h2>
 <p>用 USB 数据线连接一台智伴 1X，保持供电。等桌面和语音启动后，检测并核对设备。</p>
 <button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
-<section><h2><b>2</b>安装与恢复</h2>
-<p>原厂桌面可直接安装，保留原厂语音或已部署的小智。已有 USB 时钟可直接更新。</p>
-<p>主程序和资源匹配时选正式版保护脚本，仅主程序不同会选兼容测试版。资源不匹配时停止写入。整合包为预发布版。</p>
-<button class="primary" id="install" disabled>安装或更新</button><button id="status" disabled>检查运行状态</button><button id="restore" disabled>恢复安装前版本</button></section>
+<section><h2><b>2</b>选择安装内容</h2>
+<p>只装桌面会保留原厂语音或已有的小智。原厂语音用户也可以一起安装小智 AI 4.1.5。</p>
+<button class="primary" id="install" disabled>只装或更新桌面</button><button id="install-ai" disabled>桌面＋小智 AI</button>
+<p><small>小智需联网并绑定个人账号，语音对话由云端处理。两个选项均为预发布版。</small></p></section>
+<section><h2><b>3</b>重启后检查</h2>
+<p>正常重启机器人，等待约两分钟，再检测 USB。首次使用小智请查看激活码，在 <a href="https://xiaozhi.me/" target="_blank" rel="noreferrer">小智控制台</a> 添加设备。</p>
+<button id="status" disabled>检查运行状态</button><button id="activation" disabled>查看 AI 激活码</button><button id="restore" disabled>恢复安装前版本</button></section>
 <section aria-live="polite" id="report"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
-<small>写入成功后正常重启，约两分钟后再次检测并检查运行状态。恢复会回到首次 USB 安装前的桌面，保留个人设置。</small>
+<small>恢复会回到首次 USB 安装前的桌面，并移除本包新装的小智程序，保留个人设置。</small>
 </main>
 <script>
-let serial = '';
+let serial = '', hideCode;
 const buttons = [...document.querySelectorAll('button')];
 const byId = id => document.getElementById(id);
 async function action(id) {
-  if (['install','restore'].includes(id) && !confirm(byId(id).textContent + '？设备 ' + serial + (id === 'install' ? '\n将安装预发布版。固件仅主程序不同时自动使用兼容测试版，可能出现显示异常。请保持供电。' : '\n将恢复到首次 USB 安装前的桌面。'))) return;
+  const warning = {
+    install: '将更新预发布版桌面，保留已有语音。',
+    'install-ai': '小智将接管原厂语音。语音对话会发送到云端，需联网并绑定自己的小智账号。已有小智请选只装桌面。',
+    restore: '将恢复首次 USB 安装前的桌面并移除本包新装的小智程序，保留个人设置。'
+  };
+  if (warning[id] && !confirm(byId(id).textContent + '？设备 ' + serial + '\n' + warning[id] +
+      (id === 'restore' ? '' : '\n固件仅主程序不同时自动使用兼容测试版，可能出现显示异常。请保持供电。'))) return;
+  clearTimeout(hideCode);
   byId('result').dataset.error = 'false';
   buttons.forEach(b => b.disabled = true);
   byId('result').textContent = id === 'install' ? '正在核对桌面并自动选择版本，请保持 USB 连接…' : '正在处理，请保持 USB 连接…';
@@ -49,8 +59,9 @@ async function action(id) {
     if (!response.ok) throw Error(data.message || '请求失败');
     if (id === 'detect') {serial = data.serial; byId('serial').textContent = serial;}
     byId('result').textContent = data.message;
+    if (id === 'activation') hideCode = setTimeout(() => byId('result').textContent = '激活信息已隐藏。', 90000);
   } catch (e) {byId('result').dataset.error = 'true';byId('result').textContent = e.message;}
-  finally {buttons.forEach(b => b.disabled = b.id !== 'detect' && !serial);}
+  finally {byId("report").scrollIntoView({block:"nearest"});buttons.forEach(b => b.disabled = b.id !== 'detect' && !serial);}
 }
 buttons.forEach(b => b.onclick = () => action(b.id));
 </script></html>

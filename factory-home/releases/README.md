@@ -1,5 +1,11 @@
 # 独立时钟桌面发布记录
 
+## v1.2.0-beta.3 · Windows 免配置版
+
+[下载 Windows x64 整合包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip) · [版本记录](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md)
+
+完整解压，双击 `clock-panel/start.cmd`。内置 Python 和 ADB，需可用的 USB 驱动。默认只更新桌面，原厂语音设备可选装小智 4.1.5。随包的 `xiaozhi-voice-4.1.5.zip` 仅供安装器读取，包含[上游助手程序](https://github.com/moyu929/xiaozhi-zhiban/tree/20fbd97753b6803e5bbefc55a32d5fe64d1427f1)和 MIT 许可。首次使用需联网绑定个人账号。语音部署和恢复经过模拟测试，尚待原厂机实测。
+
 ## v1.2.0-beta.2 · 双页时钟 USB 一体包
 
 [下载整合包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip) · [版本介绍和实机截图](../../VERSION.md) · [安装说明](../../clock-panel/README.md)

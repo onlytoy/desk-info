@@ -8,6 +8,8 @@ import sys
 import threading
 import webbrowser
 
+# Embedded Python isolates sys.path and omits the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from installer import HERE, detect, perform
 
 
@@ -107,10 +109,10 @@ if __name__ == "__main__":
     parser.add_argument("--panel", type=Path, help="小智控制台的 panel 目录")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    panel = args.panel or HERE.parent / "panel"
+    panel = args.panel or (HERE.parent / "panel" if not (HERE / "python").exists() else None)
     if args.panel and not (panel / "server.py").is_file():
         parser.error("找不到指定目录的 server.py")
-    panel = panel.resolve() if (panel / "server.py").is_file() else None
+    panel = panel.resolve() if panel and (panel / "server.py").is_file() else None
     http = create(panel)
     url = "http://127.0.0.1:{}/".format(http.server_port)
     print("在浏览器打开 " + url + "   按 Ctrl+C 关闭", flush=True)

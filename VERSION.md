@@ -1,8 +1,28 @@
 # 智伴 1X 时钟桌面版本记录
 
+## v1.2.0-beta.3 · Windows 免配置安装和可选小智 AI
+
+**[下载 desk-clock-usb-windows-x64-v1.2.0-beta.3.zip](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip)** · [SHA-256](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.3/desk-clock-usb-windows-x64-v1.2.0-beta.3.zip.sha256) · [安装与恢复](clock-panel/README.md)
+
+适用智伴 1X（GS705B，800 × 480）。此预发布版沿用 beta.2 的双页桌面和手机管理，内置 Python 3.14.11 和 ADB 37.0.3。Windows 10 / 11 x64 用户完整解压后双击 `clock-panel/start.cmd`，无需安装 Python 或配置 PATH。请确保 USB 驱动及 ADB 连接可用。
+
+| 设备现状 | 选择 | 结果 |
+| --- | --- | --- |
+| 想保留原厂语音 | 只装或更新桌面 | 装四款时钟，保留原厂语音 |
+| 已有小智 | 只装或更新桌面 | 保留助手和个人配置 |
+| 原厂语音，想用小智 | 桌面＋小智 AI | 加装小智 4.1.5，重启后绑定个人账号 |
+
+**首次使用 AI**　智伴连上 Wi-Fi，重启后重新检测 USB，点「查看 AI 激活码」，在 [小智控制台](https://xiaozhi.me/) 添加设备。语音对话由云端处理，请勿公开激活码。包内没有个人账号和配对信息。
+
+**恢复**　使用本版恢复首次 USB 安装前的桌面，同时移除由本包新装且校验一致的助手程序。保留个人配置。连续三次未通过开机检查时，下次开机会暂停本包新装的语音和桌面。
+
+**测试范围**　已在 Windows 隔离路径验证随包启动、ADB 版本和校验流程。模拟测试覆盖原厂直装、升级、语音保护和恢复。尚未在未改装原厂机完成整套安装、绑定及对话实测。
+
+![Windows 免配置安装器](docs/images/clock-usb-ai.png)
+
 ## v1.2.0-beta.2 · USB 一体安装包
 
-**[下载 desk-clock-usb-v1.2.0-beta.2.zip](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip)**　[校验文件](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip.sha256) · [GitHub 发布页](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.2.0-beta.2) · [安装和恢复说明](clock-panel/README.md)
+**[下载 desk-clock-usb-v1.2.0-beta.2.zip](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip)**　[校验文件](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.2/desk-clock-usb-v1.2.0-beta.2.zip.sha256) · [GitHub 发布页](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.2.0-beta.2) · [安装和恢复说明](https://github.com/onlytoy/desk-info/blob/clock-panel-v1.2.0-beta.2/clock-panel/README.md)
 
 这是面向智伴 1X（GS705B，800 × 480）的预发布版。原厂桌面可以直接装，原来使用 USB 安装器的用户也可以直接升级。整合包已经包含新版桌面和手机服务，无需先装 v1.1.0 或单独下载 beta.1 扩展。
 

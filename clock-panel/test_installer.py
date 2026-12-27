@@ -88,6 +88,52 @@ exec """ + f'"{md5sum}" "$@"',
         (self.launcher.parent / "sair").write_bytes(self.running.read_bytes())
         self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
 
+    def test_combined_upgrade_restore(self):
+        self.factory()
+        self.action("install")
+        installer.prepare_voice(self.stage)
+        self.action("install-ai")
+        voice = self.root / "sair"
+        self.assertEqual(voice.read_bytes(), (self.stage/"sair").read_bytes())
+        self.assertFalse((self.package/".factory-voice").exists())
+        self.assertEqual((self.package/"guard").read_bytes(), (self.stage/"guard").read_bytes())
+        self.assertFalse((self.root/"xwebd").exists())
+        self.assertNotIn("telnet", self.hook.read_text())
+        self.action("install")
+        self.assertEqual(self.hook.read_text().count("# desk-info-voice"), 1)
+        voice.write_bytes(b"changed")
+        self.action("restore", ok=False)
+        self.assertEqual(voice.read_bytes(), b"changed")
+        voice.write_bytes((self.stage/"sair").read_bytes())
+        self.action("restore")
+        for path in (self.package, self.hook, self.state, voice):
+            self.assertFalse(path.exists())
+
+    def test_combined_refuses_existing_or_damaged(self):
+        installer.prepare_voice(self.stage)
+        self.action("install-ai", ok=False)
+        self.factory()
+        (self.stage/"sair").write_bytes(b"bad")
+        self.action("install-ai", ok=False)
+        self.assertFalse((self.root/"sair").exists())
+        self.assertFalse(self.hook.exists())
+
+    def test_combined_first_install_boot_fallback(self):
+        self.factory()
+        installer.prepare_voice(self.stage)
+        self.action("install-ai")
+        script = self.state/"voice-guard.sh"
+        src = script.read_text().replace("/var/upgrade", self.root.as_posix())
+        src = src.replace("sleep 120", "exit 0")
+        script.write_bytes(src.encode())
+        (self.state/"short-boots").write_bytes(b"3")
+        subprocess.run(["sh", str(script)], check=True, env=self.env)
+        self.assertFalse((self.root/"sair").exists())
+        self.assertTrue((self.state/"voice-disabled").exists())
+        self.action("status", ok=False)
+        self.action("restore")
+        self.assertFalse(self.hook.exists())
+
     def test_factory_usb_direct_repeat_restore(self):
         self.factory()
         self.assertIn("保留原厂语音", self.action("install"))
@@ -358,6 +404,16 @@ manager_control() {
 
 
 class BrowserEntry(unittest.TestCase):
+    def test_activation_privacy(self):
+        with patch.object(installer, "detect", return_value=("adb", "demo")), patch.object(
+                installer, "run", return_value='{"activation_code":"012345","other":"private"}') as adb:
+            message = installer.perform("activation", "demo")
+            self.assertEqual(adb.call_count, 1)
+            self.assertIn("012345", message)
+            self.assertNotIn("private", message)
+        for value in ('bad','{"activation_code":"012345X"}','{"activated":true,"activation_code":"012345"}'):
+            self.assertNotIn("012345", installer.activation_message(value))
+
     def test_local_page_and_action(self):
         server = start.create()
         self.addCleanup(server.server_close)
@@ -365,9 +421,10 @@ class BrowserEntry(unittest.TestCase):
         self.addCleanup(server.shutdown)
         url = "http://127.0.0.1:%s" % server.server_port
         page = urllib.request.urlopen(url).read().decode()
-        self.assertIn("安装或更新", page)
+        self.assertIn("只装或更新桌面", page)
+        self.assertIn("桌面＋小智 AI", page)
         self.assertIn("自动选版", page)
-        self.assertIn("v1.2.0-beta.2", page)
+        self.assertIn("v1.2.0-beta.3", page)
         self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()

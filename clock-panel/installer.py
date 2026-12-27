@@ -1,4 +1,5 @@
 import gzip
+import json
 import hashlib
 import os
 from pathlib import Path
@@ -11,6 +12,8 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 FILENAME = "desk-clock-runtime-1.2.0-beta.2.zip"
 ARCHIVE_SHA = "d065e024192a5c048cabd8bd50f20dbfbde9f91f1b7da6370a03b83435f5024e"
+VOICE_FILE = "xiaozhi-voice-4.1.5.zip"
+VOICE_SHA = "9239d9104d6f290756aa9c58647b9ed8bba9771f61d6ba1666c7ce14145c20de"
 FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str control".split()
 EXTRAS = "mobile.gz weather.gz desk-web index.html".split()
 
@@ -54,6 +57,32 @@ def prepare(target):
         (target / ("MD5SUMS" + suffix)).write_bytes("".join(sums).encode("ascii"))
 
 
+def prepare_voice(target):
+    source = HERE if (HERE / VOICE_FILE).is_file() else HERE.parent / "factory-home/releases"
+    archive = source / VOICE_FILE
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != VOICE_SHA:
+        raise ValueError("小智语音包校验失败，请重新下载完整安装包。")
+    with zipfile.ZipFile(archive) as z:
+        (target / "sair").write_bytes(z.read("sair"))
+    shutil.copyfile(HERE / "voice-guard.sh", target / "voice-guard.sh")
+    checksum = hashlib.md5((target / "voice-guard.sh").read_bytes()).hexdigest()
+    (target / "voice-guard.md5").write_bytes(checksum.encode("ascii"))
+
+
+def activation_message(raw):
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        if data.get("activated") is True:
+            return "小智 AI 已激活，可以试试语音对话。"
+        code = str(data.get("activation_code", ""))
+        if code.isascii() and code.isdigit() and 4 <= len(code) <= 10:
+            return f"小智激活码 {code}，请在小智控制台添加设备。请勿分享或截图。"
+    return "暂无激活码。请确认已安装小智、重启并连上 Wi-Fi，稍后再试。"
+
+
 def find_adb():
     name = "adb.exe" if os.name == "nt" else "adb"
     roots = [HERE, HERE.parent]
@@ -94,7 +123,7 @@ def detect():
 
 
 def perform(action, expected_serial):
-    if action not in ("status", "install", "restore"):
+    if action not in ("status", "install", "install-ai", "activation", "restore"):
         raise ValueError("操作无效")
     adb, serial = detect()
     if serial != expected_serial:
@@ -109,10 +138,16 @@ def perform(action, expected_serial):
             raise ValueError(result or "设备命令未完成")
         return "\n".join(result.splitlines()[:-1])
 
+    if action == "activation":
+        raw = run(command + ["shell", "cat /tmp/sair_status.json 2>/dev/null || true"])
+        return activation_message(raw)
+
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        if action == "install":
+        if action in ("install", "install-ai"):
             prepare(folder)
+        if action == "install-ai":
+            prepare_voice(folder)
         shutil.copyfile(HERE / "device.sh", folder / "device.sh")
         shell("mkdir " + remote)
         try:

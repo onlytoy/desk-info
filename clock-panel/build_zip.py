@@ -1,20 +1,49 @@
 """Build the complete USB installer from the tracked runtime, with no network access."""
 import hashlib
 from pathlib import Path
-import sys
+import argparse
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
-from installer import HERE, FILENAME, ARCHIVE_SHA
+from installer import HERE, FILENAME, ARCHIVE_SHA, VOICE_FILE, VOICE_SHA
 
 
-def build(output):
+PYTHON = ("python-3.14.11-embed-amd64.zip", "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964")
+ADB = ("platform-tools_r37.0.3-win.zip", "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d")
+
+
+def verified(folder, spec):
+    name, digest = spec
+    path = folder / name
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("校验失败 " + name)
+    return ZipFile(path)
+
+
+def windows_files(cache):
+    files = {"WINDOWS.txt": "Windows 10/11 x64 · 请完整解压，双击 start.cmd，详见 README.md。\r\n".encode()}
+    with verified(cache, PYTHON) as z:
+        for name in z.namelist():
+            files["python/" + name] = z.read(name)
+    with verified(cache, ADB) as z:
+        for name in ("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt", "source.properties"):
+            key = "platform-tools/" + name
+            files[key] = z.read(key)
+    return files
+
+
+def build(output, windows=None):
     clock = HERE.parent / "factory-home"
     runtime = (clock / "releases" / FILENAME).read_bytes()
     if hashlib.sha256(runtime).hexdigest() != ARCHIVE_SHA:
         raise ValueError("时钟运行包校验失败")
     files = {FILENAME: runtime, "preview.png": (clock / "clock-faces/images/live-space.png").read_bytes()}
+    with verified(clock / "releases", (VOICE_FILE, VOICE_SHA)) as z:
+        files["XIAOZHI-LICENSE.txt"] = z.read("XIAOZHI-LICENSE.txt")
+    files[VOICE_FILE] = (clock / "releases" / VOICE_FILE).read_bytes()
+    if windows:
+        files.update(windows_files(windows))
     for f in ("start.cmd", "start.command", "start.py", "index.html", "installer.py",
-              "device.sh", "start-desk.sh", "README.md"):
+              "device.sh", "start-desk.sh", "voice-guard.sh", "README.md"):
         text = (HERE / f).read_text(encoding="utf8")
         if f == "README.md":
             text = text.replace("../factory-home/clock-faces/images/live-space.png", "preview.png")
@@ -31,4 +60,8 @@ def build(output):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--windows", type=Path, help="存放 Python 和 platform-tools 原始 ZIP 的目录")
+    args = parser.parse_args()
+    build(args.output, args.windows)

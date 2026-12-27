@@ -10,6 +10,9 @@ hook=$root/test.sh
 runtime=/tmp/desk-clock-canary-20261123
 log=/tmp/desk-clock-start.log
 line='[ -x /var/upgrade/desk-clock-standalone/start-desk.sh ] && /var/upgrade/desk-clock-standalone/start-desk.sh & # desk-info-panel'
+ai_line='[ -x /var/upgrade/.desk-info-panel-v1/voice-guard.sh ] && /var/upgrade/.desk-info-panel-v1/voice-guard.sh # desk-info-voice'
+voice=$root/sair
+voice_sum=dd030d83a19c3c81cbbced502d0f1a2b
 names='guard run-launcher launcher launcher.res launcher_zh_CN.str control'
 legacy=$root/start_desk.sh
 oldboot=eb2a6b5e4ecf2282d6dd67a06e0932c2
@@ -24,6 +27,14 @@ native_voice() {
 factory_hook() {
     printf '#!/bin/sh\n%s\n' "$line"
 }
+ai_hook() {
+    printf '#!/bin/sh\n%s\n%s\n' "$ai_line" "$line"
+}
+check_voice() {
+    [ "$(cat "$state/voice.md5")" = "$voice_sum" ] &&
+        [ ! -L "$voice" ] && [ -f "$voice" ] && [ "$(digest "$voice")" = "$voice_sum" ] ||
+        fail '小智语音文件已变化，保留现有程序和备份，停止操作。'
+}
 fail() { echo "$*" >&2; exit 1; }
 digest() { md5sum "$1" | cut -d ' ' -f1; }
 accepted() {
@@ -33,6 +44,8 @@ accepted() {
 }
 if [ "$action" = status ]; then
     if [ -e "$state/pending" ]; then fail '上次操作中断。请点「恢复安装前版本」，再重新安装。'; fi
+    if [ -e "$state/voice-disabled" ]; then fail '连续三次未能正常启动，已暂停小智和时钟。请恢复安装前版本。'; fi
+    if [ -f "$state/voice.md5" ]; then check_voice; echo '已安装小智 AI 4.1.5，首次使用请查看 AI 激活码。'; fi
     if [ ! -d "$package" ]; then echo '设备上没有独立时钟包。'; exit 0; fi
     if [ -f "$state/legacy.installed" ]; then
         cmp -s "$legacy" "$state/legacy.installed" || fail '设备开机脚本已变化。'
@@ -49,7 +62,7 @@ if [ "$action" = status ]; then
             cmp -s "$package/$f" "$runtime/$f" || fail '运行文件与安装包不同，请正常重启后再检查。'
         done
         if [ ! -f "$package/RUNTIME" ]; then
-            echo '检测到旧版时钟，点「安装或更新」升级。'
+            echo '检测到旧版时钟，点「只装或更新桌面」升级。'
             exit 0
         fi
         (cd "$package" && md5sum -c MD5SUMS >/dev/null) &&
@@ -80,7 +93,7 @@ lock=/tmp/.desk-info-panel-lock
 mkdir "$lock" || fail '另一项操作正在进行。若电脑意外断开，请重启设备后恢复。'
 cleanup() {
     if [ "$staging" = 1 ] && [ ! -e "$state/pending" ]; then
-        rm -rf "$state/new" "$state/hook.new"
+        rm -rf "$state/new" "$state/hook.new" "$state/sair.new" "$state/guard.new"
     fi
     rmdir "$lock"
 }
@@ -93,16 +106,23 @@ restore)
         cmp -s "$state/legacy.installed" "$legacy" ||
             fail '原有开机脚本已被修改，保留备份并停止恢复。'
     fi
+    remove_voice=0
+    if [ -f "$state/voice.md5" ] && { [ -e "$voice" ] || [ -L "$voice" ]; }; then
+        check_voice
+        remove_voice=1
+    fi
     touch "$state/pending"
+    if [ "$remove_voice" = 1 ]; then mv "$voice" "$state/voice-removed"; fi
     if [ -f "$state/legacy.original" ]; then
         cp -p "$state/legacy.original" "$state/legacy.new"
         mv -f "$state/legacy.new" "$legacy"
     fi
-    if [ -f "$state/created-hook" ] && [ -f "$hook" ] && factory_hook | cmp -s - "$hook"; then
+    if [ -f "$state/created-hook" ] && [ -f "$hook" ] &&
+       { factory_hook | cmp -s - "$hook" || ai_hook | cmp -s - "$hook"; }; then
         rm -f "$hook"
-    elif [ -f "$hook" ] && grep -Fxq "$line" "$hook"; then
+    elif [ -f "$hook" ] && { grep -Fxq "$line" "$hook" || grep -Fxq "$ai_line" "$hook"; }; then
         cp -p "$hook" "$state/hook.new"
-        awk -v managed="$line" '$0 != managed' "$hook" > "$state/hook.new"
+        awk -v managed="$line" -v ai="$ai_line" '$0 != managed && $0 != ai' "$hook" > "$state/hook.new"
         mv -f "$state/hook.new" "$hook"
     fi
     if [ -e "$package/.desk-info-panel" ]; then rm -rf "$package"; fi
@@ -117,16 +137,28 @@ restore)
     sync
     echo '安装前的目录和开机方式已恢复。请正常重启设备。'
     ;;
-install)
+install|install-ai)
     voice_mode=assistant
-    if native_voice; then
+    add_voice=0
+    if [ -f "$state/voice.md5" ]; then
+        check_voice
+        [ -f "$state/created-hook" ] && ai_hook | cmp -s - "$hook" ||
+            fail '小智启动脚本已被修改，停止安装。'
+        voice_mode=bundled
+    elif native_voice; then
         voice_mode=factory
         if [ -e "$hook" ]; then
             [ -f "$state/created-hook" ] && factory_hook | cmp -s - "$hook" ||
                 fail '检测到已有自定义开机脚本，停止安装并保留原文件。'
         fi
         [ ! -e "$legacy" ] || fail '检测到其他桌面启动脚本。'
+        if [ "$action" = install-ai ]; then
+            [ ! -L "$voice" ] && [ ! -e "$voice" ] || fail '已有语音文件，停止安装。'
+            voice_mode=bundled
+            add_voice=1
+        fi
     else
+        [ "$action" != install-ai ] || fail '已有助手或未确认原厂语音。已安装小智请选「只装或更新桌面」。'
         [ -x "$root/xwebd" ] && [ -x "$root/boot_watchdog.sh" ] && [ -f "$hook" ] &&
             [ -r /tmp/sair_state.json ] && [ -n "$(pidof sair)" ] ||
             fail '未确认原厂语音或小智助手。请等待开机完成，已部署小智的设备请检查初始化和助手状态。'
@@ -175,6 +207,8 @@ install)
     if [ "$voice_mode" = factory ]; then
         mode=factory
         suffix="$suffix.factory"
+    elif [ "$voice_mode" = bundled ]; then
+        mode=bundled
     elif [ -e "$legacy" ]; then
         [ -d "$package" ] && [ ! -L "$legacy" ] && {
             [ "$(digest "$legacy")" = "$oldboot" ] ||
@@ -212,8 +246,16 @@ install)
         "$state/new/desk-web" "$state/new/control" "$state/new/start-desk.sh"
     if [ "$voice_mode" = factory ]; then touch "$state/new/.factory-voice"; fi
     echo "$variant" > "$state/new/.desk-info-panel"
-    if [ "$mode" = factory ]; then
-        factory_hook > "$state/hook.new"
+    if [ "$add_voice" = 1 ]; then
+        cp "$stage/sair" "$state/sair.new"
+        cp "$stage/voice-guard.sh" "$state/guard.new"
+        [ "$(digest "$state/sair.new")" = "$voice_sum" ] &&
+            [ "$(digest "$state/guard.new")" = "$(cat "$stage/voice-guard.md5")" ] ||
+            fail '小智语音或启动保护脚本校验失败。'
+        chmod 755 "$state/sair.new" "$state/guard.new"
+    fi
+    if [ "$mode" = factory ] || [ "$mode" = bundled ]; then
+        if [ "$mode" = bundled ]; then ai_hook; else factory_hook; fi > "$state/hook.new"
         chmod 755 "$state/hook.new"
         touch "$state/created-hook"
     elif [ "$mode" = legacy ]; then
@@ -237,13 +279,22 @@ install)
     if [ -f "$package/.desk-info-panel" ]; then mv "$package" "$state/old"
     elif [ -d "$package" ]; then mv "$package" "$state/original"; fi
     mv "$state/new" "$package"
+    if [ "$add_voice" = 1 ]; then
+        mv "$state/guard.new" "$state/voice-guard.sh"
+        echo "$voice_sum" > "$state/voice.md5"
+    fi
     if [ -f "$state/hook.new" ]; then mv "$state/hook.new" "$hook"; fi
     if [ "$mode" = legacy ]; then mv "$state/legacy.new" "$legacy"; fi
+    if [ "$add_voice" = 1 ]; then
+        [ ! -L "$voice" ] && [ ! -e "$voice" ] || fail '语音路径已变化，请检查设备。'
+        mv "$state/sair.new" "$voice"
+    fi
     echo "$mode" > "$state/managed"
     sync
     rm -rf "$state/old" "$state/pending"
     sync
     if [ "$mode" = factory ]; then echo "已保留原厂语音，不安装小智助手。"; fi
+    if [ "$mode" = bundled ]; then echo "小智 AI 4.1.5 已就位。首次使用请重启联网，再查看 AI 激活码并绑定。"; fi
     echo "已自动选择${label}保护脚本，安装包已校验并写入。请正常重启设备，等待约两分钟后点「检查运行状态」。"
     ;;
 *) fail '未知操作。';;
