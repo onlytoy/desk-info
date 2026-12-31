@@ -36,17 +36,32 @@ def build(output, windows=None):
     runtime = (clock / "releases" / FILENAME).read_bytes()
     if hashlib.sha256(runtime).hexdigest() != ARCHIVE_SHA:
         raise ValueError("时钟运行包校验失败")
-    files = {FILENAME: runtime, "preview.png": (clock / "clock-faces/images/live-space.png").read_bytes()}
+    files = {FILENAME: runtime, "preview.png": (HERE.parent / "docs/images/nas-apps.png").read_bytes()}
     with verified(clock / "releases", (VOICE_FILE, VOICE_SHA)) as z:
         files["XIAOZHI-LICENSE.txt"] = z.read("XIAOZHI-LICENSE.txt")
     files[VOICE_FILE] = (clock / "releases" / VOICE_FILE).read_bytes()
+    docs = HERE.parent / "docs"
+    guide = (docs / "nas-music.md").read_text(encoding="utf8")
+    guide = guide.replace("../VERSION.md", "VERSION.md")
+    files["nas-music.md"] = guide.encode("utf8")
+    files["images/nas-first.png"] = (docs / "images/nas-first.png").read_bytes()
+    files["images/nas-player.png"] = (docs / "images/nas-player.png").read_bytes()
+    # Keep this release section and use links within the offline ZIP.
+    notes = (HERE.parent / "VERSION.md").read_text(encoding="utf8")
+    notes = notes.split("### 三页桌面和动态时钟", 1)[1].split("### 本次验证范围", 1)[0]
+    notes = notes.replace("docs/images/nas-apps.png", "preview.png").replace("docs/", "")
+    notes = notes.replace("旧 USB 包随附的小智 4.1.5", "旧版 USB 包随附的小智 4.1.5")
+    notes = "# 智伴 1X · v1.2.0-beta.5.2 预发布版\n\n[安装与恢复](README.md) · [NAS 设置](nas-music.md)\n\n## 三页桌面和动态时钟" + notes
+    files["VERSION.md"] = notes.replace("\n### ", "\n## ").rstrip().encode("utf8") + b"\n"
     if windows:
         files.update(windows_files(windows))
     for f in ("start.cmd", "start.command", "start.py", "index.html", "installer.py",
               "device.sh", "start-desk.sh", "voice-guard.sh", "README.md"):
         text = (HERE / f).read_text(encoding="utf8")
         if f == "README.md":
-            text = text.replace("../factory-home/clock-faces/images/live-space.png", "preview.png")
+            text = text.replace("../docs/images/nas-apps.png", "preview.png")
+            text = text.replace("../docs/nas-music.md", "nas-music.md")
+            text = text.replace("../VERSION.md", "VERSION.md")
         files[f] = (text.replace("\n", "\r\n") if f.endswith(".cmd") else text).encode("utf8")
     with ZipFile(output, "w") as archive:
         for name, blob in files.items():

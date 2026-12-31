@@ -2,6 +2,8 @@
 
 [下载 v1.2.0-beta.4 Windows x64 免配置版](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip) · [版本介绍](../../VERSION.md) · [安装和恢复](../../clock-panel/README.md) · [519 个天气地点](城市清单.md)
 
+> 本页介绍已发布的双页桌面。三页桌面、音乐和多闹钟请看[v1.2.0-beta.5.2 版本说明与下载](../../VERSION.md)和[NAS 音乐配置指南](../../docs/nas-music.md)。上方 beta.4 下载仅供旧版使用。
+
 在时间上点一下就能换风格或颜色。四款首页共用天气、电台、闹钟和颜色设置，上次选中的款式会在重启后保留。
 
 | 星球伙伴 | 山湖晨光 |

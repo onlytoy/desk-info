@@ -4,8 +4,11 @@ set -eu
 state=/var/upgrade/.desk-info-panel-v1
 voice=/var/upgrade/sair
 [ -f "$state/voice.md5" ] && [ -f "$voice" ] && [ ! -L "$voice" ] || exit 0
-expected=dd030d83a19c3c81cbbced502d0f1a2b
-[ "$(cat "$state/voice.md5")" = "$expected" ] || exit 0
+expected=$(cat "$state/voice.md5")
+case "$expected" in
+    dd030d83a19c3c81cbbced502d0f1a2b|1c72e43e635338c1010cac8050341df3) ;;
+    *) exit 0 ;;
+esac
 [ "$(md5sum "$voice" | cut -d ' ' -f1)" = "$expected" ] || exit 0
 n=$(cat "$state/short-boots" 2>/dev/null || true)
 case "$n" in

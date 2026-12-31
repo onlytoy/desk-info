@@ -5,29 +5,29 @@
 
 ## Windows 双击安装时钟和可选的小智 AI
 
-**[下载 Windows 10 / 11 x64 免配置版 v1.2.0-beta.4](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.4/desk-clock-usb-windows-x64-v1.2.0-beta.4.zip)** · [版本说明和截图](VERSION.md) · [安装与恢复](clock-panel/README.md)
+**[下载 Windows 10 / 11 x64 免配置版 v1.2.0-beta.5.2](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.5.2/desk-clock-usb-windows-x64-v1.2.0-beta.5.2.zip)** · [版本说明和截图](VERSION.md) · [安装与恢复](clock-panel/README.md)
 
-这个预发布版内置 Python 和 ADB。匹配的原厂桌面可直装，已有 USB 时钟可更新。包含四款时钟、七种颜色、三天预报、全国 519 个天气地点、网络电台、每日闹钟和手机管理。
+这个预发布版内置 Python 和 ADB。匹配的原厂桌面可直装，已有 USB 时钟可更新。包含四款时钟、七种颜色、三天预报、全国 519 个天气地点、三页桌面、网络电台、播客、音乐和最多 10 条独立闹钟。手机可管理闹钟、天气和桌面，或[绑定自己的 NAS 音乐库](docs/nas-music.md)。
 
-![切换时钟风格与颜色](factory-home/clock-faces/images/live-picker.png)
+![三页桌面应用入口](docs/images/nas-apps.png)
 
 1. 将 ZIP **完整解压到新目录**，双击 `clock-panel/start.cmd`。安装页会在电脑浏览器打开，使用期间保留命令窗口。若浏览器没有自动打开，复制窗口里的本机地址。
 2. 智伴开机并保持供电。用 USB 数据线只连接一台设备，等桌面和语音启动，点「检测 USB 设备」核对序列号。
 3. 选「只装或更新桌面」可保留原厂语音或已部署的小智。确认使用原厂语音且想换成小智的用户，选「桌面＋小智 AI」。写入期间不要断电或拔线。
-4. 提示成功后正常重启智伴，等约两分钟，重新检测 USB。首次使用小智时，让智伴连上 Wi-Fi，点「查看 AI 激活码」，登录自己的 [小智控制台](https://xiaozhi.me/) 添加设备。若绑定时等待较久，完成后再重启一次。
+4. 提示成功后，若有可移动磁盘请先安全弹出。**拔下电脑数据线再正常重启**，等约两分钟，看到时钟后再接线检测。若停在 USB 传输页，安全弹出并拔线后会自动继续启动。首次使用小智时，让智伴连上 Wi-Fi，点「查看 AI 激活码」，登录自己的 [小智控制台](https://xiaozhi.me/) 添加设备。若绑定时等待较久，完成后再重启一次。
 5. 点「检查运行状态」，确认时间更新、左右切页、语音和按键正常。使用完毕关闭命令窗口。
 
-需具备可用的 USB 驱动和 ADB 连接。小智 4.1.5 会接管原厂语音，对话由云端处理。遇到异常时请使用本版「恢复安装前版本」并正常重启。macOS 和 Linux 用户可用 [beta.2 桌面版](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.2.0-beta.2)，需自备 Python 和 ADB。
+需具备可用的 USB 驱动和 ADB 连接。可选小智 4.0.7-desk5 支持电台、天气、播客和闹钟的 MCP 联动。只更新桌面会保留已有助手。新装小智会接管原厂语音，对话由云端处理。遇到异常时请使用本版「恢复安装前版本」并正常重启。macOS 和 Linux 用户可用 [beta.2 桌面版](https://github.com/onlytoy/desk-info/releases/tag/clock-panel-v1.2.0-beta.2)，需自备 Python 和 ADB。
 
-**验证范围**　新版桌面功能已在一台运行小智助手的设备上手动部署验证。整合包的原厂直装、语音部署及恢复流程目前通过模拟测试，尚待未改装设备实测。固件仅主程序不同时会选择兼容测试版保护脚本，可能出现显示异常。详见[选版和故障排查](factory-home/releases/README.md#安装失败时如何选包)。
+**验证范围**　已在一台装有小智助手的设备上实测从手动版经 USB 升级、重启、保留配对和个人设置。整合包的原厂直装、语音部署及恢复流程目前通过模拟测试，尚待未改装设备实测。固件仅主程序不同时会选择兼容测试版保护脚本，可能出现显示异常。详见[选版和故障排查](factory-home/releases/README.md#安装失败时如何选包)。
 
-![USB 双页时钟安装界面](docs/images/clock-usb-ai.png)
+[查看手机管理和音乐播放器截图](docs/nas-music.md)
 
 已有小智助手、希望继续使用经典时钟的用户可下载 [USB 稳定版 v1.1.0](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.1.0/desk-clock-usb-v1.1.0.zip)。已正常运行的设备无需更换。[小智控制台与 USB 准备说明](https://github.com/moyu929/xiaozhi-zhiban#readme)
 
 ## 独立时钟桌面的部署基线
 
-旧版单页时钟的部署基线为 2026.11.29。[基础时钟发布记录](factory-home/releases/README.md) · [双页版本记录](VERSION.md)
+旧版单页时钟的部署基线为 2026.11.29。[基础时钟发布记录](factory-home/releases/README.md) · [时钟桌面版本记录](VERSION.md)
 
 ## 目标设备
 

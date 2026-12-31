@@ -20,18 +20,18 @@ small{color:#526970}a{color:#075952}#serial{overflow-wrap:anywhere}#result[data-
 </style>
 <main>
 <!--PANEL_LINK-->
-<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.4</small><h1>双页时钟桌面</h1>
-<p>四款首页 · 三天预报 · 网络电台 · 每日闹钟</p><p>手机管理 · 可选小智 AI 语音</p></div>
-<img alt="星球伙伴时钟实机画面" src="/desk-clock/preview.png"></header>
+<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.5.2 · 预发布版</small><h1>三页时钟桌面</h1>
+<p>动态时钟 · 网络电台 · 播客 · 多闹钟</p><p>音乐支持内存卡和 NAS · 手机管理</p></div>
+<img alt="三页桌面应用入口" src="/desk-clock/preview.png"></header>
 <section><h2><b>1</b>连接机器人</h2>
 <p>用 USB 数据线连接一台智伴 1X，保持供电。等桌面和语音启动后，检测并核对设备。</p>
 <button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
 <section><h2><b>2</b>选择安装内容</h2>
-<p>只装桌面会保留原厂语音或已有的小智。原厂语音用户也可以一起安装小智 AI 4.1.5。</p>
+<p>只装桌面会保留原厂语音或已有的小智。原厂语音用户也可以一起安装小智 AI 4.0.7-desk5（含桌面语音联动）。</p>
 <button class="primary" id="install" disabled>只装或更新桌面</button><button id="install-ai" disabled>桌面＋小智 AI</button>
-<p><small>小智需联网并绑定个人账号，语音对话由云端处理。两个选项均为预发布版。</small></p></section>
+<p><small>小智需联网并绑定个人账号，语音对话由云端处理。如已有小智，请选择「只装或更新桌面」。</small></p></section>
 <section><h2><b>3</b>重启后检查</h2>
-<p>正常重启机器人，等待约两分钟，再检测 USB。首次使用小智请查看激活码，在 <a href="https://xiaozhi.me/" target="_blank" rel="noreferrer">小智控制台</a> 添加设备。</p>
+<p>写入成功后，如出现磁盘请先安全弹出。拔下电脑数据线再重启，等约两分钟，看到时钟后再接线检测。若停在 USB 传输页，拔线后会自动继续启动。音乐连接请在智伴「手机管理」中配对，打开「音乐 → NAS 设置」。首次使用小智请查看激活码，在 <a href="https://xiaozhi.me/" target="_blank" rel="noreferrer">小智控制台</a> 添加设备。</p>
 <button id="status" disabled>检查运行状态</button><button id="activation" disabled>查看 AI 激活码</button><button id="restore" disabled>恢复安装前版本</button></section>
 <section aria-live="polite" id="report"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
 <small>恢复会回到首次 USB 安装前的桌面，并移除本包新装的小智程序，保留个人设置。</small>

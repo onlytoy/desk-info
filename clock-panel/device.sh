@@ -12,10 +12,23 @@ log=/tmp/desk-clock-start.log
 line='[ -x /var/upgrade/desk-clock-standalone/start-desk.sh ] && /var/upgrade/desk-clock-standalone/start-desk.sh & # desk-info-panel'
 ai_line='[ -x /var/upgrade/.desk-info-panel-v1/voice-guard.sh ] && /var/upgrade/.desk-info-panel-v1/voice-guard.sh # desk-info-voice'
 voice=$root/sair
-voice_sum=dd030d83a19c3c81cbbced502d0f1a2b
+voice_sum=1c72e43e635338c1010cac8050341df3
+voice_version=4.0.7-desk5
 names='guard run-launcher launcher launcher.res launcher_zh_CN.str control'
 legacy=$root/start_desk.sh
 oldboot=eb2a6b5e4ecf2282d6dd67a06e0932c2
+# The reviewed three-page manual overlay has a different, known boot script.
+manualboot=884b22809e28be4746c1000d87a8aaaf
+manual_line='[ ! -x /var/upgrade/start_desk.sh ] || /var/upgrade/start_desk.sh &'
+manual_overlay() {
+    [ "$(digest "$legacy")" = "$manualboot" ] &&
+        grep -Fxq "$manual_line" "$hook" &&
+        [ ! -f "$state/baseline" ] && [ ! -e "$root/desk-mobile/disabled" ] || return 1
+    for f in $names; do
+        [ ! -L "$package/$f" ] && cmp -s "$package/$f" "$stage/$f" || return 1
+    done
+    [ -s "$package/libclockcard.so" ] && [ -s "$package/desk-info-weather" ]
+}
 native_voice() {
     vpid=$(pidof sair | awk 'NF == 1 {print $1}')
     [ -n "$vpid" ] && [ -n "$(pidof manager)" ] &&
@@ -31,8 +44,12 @@ ai_hook() {
     printf '#!/bin/sh\n%s\n%s\n' "$ai_line" "$line"
 }
 check_voice() {
-    [ "$(cat "$state/voice.md5")" = "$voice_sum" ] &&
-        [ ! -L "$voice" ] && [ -f "$voice" ] && [ "$(digest "$voice")" = "$voice_sum" ] ||
+    case "$(cat "$state/voice.md5")" in
+        dd030d83a19c3c81cbbced502d0f1a2b) voice_sum=dd030d83a19c3c81cbbced502d0f1a2b; voice_version=4.1.5 ;;
+        1c72e43e635338c1010cac8050341df3) voice_version=4.0.7-desk5 ;;
+        *) fail '小智安装记录无法识别，已保留原程序。' ;;
+    esac
+    [ ! -L "$voice" ] && [ -f "$voice" ] && [ "$(digest "$voice")" = "$voice_sum" ] ||
         fail '小智语音文件已变化，保留现有程序和备份，停止操作。'
 }
 fail() { echo "$*" >&2; exit 1; }
@@ -45,7 +62,7 @@ accepted() {
 if [ "$action" = status ]; then
     if [ -e "$state/pending" ]; then fail '上次操作中断。请点「恢复安装前版本」，再重新安装。'; fi
     if [ -e "$state/voice-disabled" ]; then fail '连续三次未能正常启动，已暂停小智和时钟。请恢复安装前版本。'; fi
-    if [ -f "$state/voice.md5" ]; then check_voice; echo '已安装小智 AI 4.1.5，首次使用请查看 AI 激活码。'; fi
+    if [ -f "$state/voice.md5" ]; then check_voice; echo "已安装小智 AI $voice_version，首次使用请查看 AI 激活码。"; fi
     if [ ! -d "$package" ]; then echo '设备上没有独立时钟包。'; exit 0; fi
     if [ -f "$state/legacy.installed" ]; then
         cmp -s "$legacy" "$state/legacy.installed" || fail '设备开机脚本已变化。'
@@ -78,8 +95,31 @@ if [ "$action" = status ]; then
         webpid=$(pidof desk-web | awk 'NF == 1 {print $1}')
         [ -n "$webpid" ] && cmp -s "$runtime/desk-web" "/proc/$webpid/exe" ||
             fail '桌面正在运行，手机服务尚未启动，请稍后再检查。'
-        echo '已验证，新版桌面和手机服务已启动，天气程序校验通过。点时间可换款，左滑进入应用页。'
+        if [ -f "$package/desk-musicd" ]; then
+            cmp -s "$runtime/desk-musicd" "$package/desk-musicd" ||
+                fail '音乐组件版本已变化，请重启后检查。'
+            for service in desk-musicd podsync; do
+                found=0
+                for p in $(pidof "$service" || true); do
+                    case "$service" in
+                        desk-musicd) executable=$runtime/desk-musicd ;;
+                        podsync) executable=/tmp/desk-pods/podsync ;;
+                    esac
+                    if cmp -s "$executable" "/proc/$p/exe"; then found=1; break; fi
+                done
+                [ "$found" = 1 ] || fail "桌面已启动，$service 尚未就绪，请稍后再检查。"
+            done
+            echo '已验证，三页桌面、音乐、播客和手机管理已启动。左滑进入应用页。'
+        else
+            echo '已验证旧版桌面，点「只装或更新桌面」升级。'
+        fi
     else
+        if [ "$(cat /sys/class/android_usb/android0/state 2>/dev/null || true)" = CONFIGURED ] &&
+           grep -q mass_storage /sys/class/android_usb/android0/functions 2>/dev/null &&
+           [ ! -d "$runtime" ] && grep -q 'Waiting for USB transfer' "$log" 2>/dev/null; then
+            echo '正在等待退出 USB 传输模式。安全弹出磁盘并拔下数据线，保持开机，等时钟出现后再连接检查。'
+            exit 0
+        fi
         echo '尚未确认时钟启动。请正常重启，等助手空闲约两分钟，再检查。'
         if [ -f "$log" ]; then tail -n 5 "$log"; fi
     fi
@@ -145,6 +185,9 @@ install|install-ai)
         [ -f "$state/created-hook" ] && ai_hook | cmp -s - "$hook" ||
             fail '小智启动脚本已被修改，停止安装。'
         voice_mode=bundled
+        if [ "$action" = install-ai ] && [ "$voice_version" = 4.1.5 ]; then
+            fail '检测到旧包安装的小智 4.1.5，请选「只装或更新桌面」保留现有助手。'
+        fi
     elif native_voice; then
         voice_mode=factory
         if [ -e "$hook" ]; then
@@ -164,7 +207,7 @@ install|install-ai)
             fail '未确认原厂语音或小智助手。请等待开机完成，已部署小智的设备请检查初始化和助手状态。'
     fi
     [ -d "$root/desk-mobile" ] || [ ! -e "$root/desk-mobile" ] || fail '手机配置路径已被占用。'
-    command -v gzip >/dev/null && command -v start-stop-daemon >/dev/null ||
+    command -v gzip >/dev/null && command -v tar >/dev/null && command -v start-stop-daemon >/dev/null ||
         fail '固件缺少桌面所需的系统工具。'
     [ ! -e "$state/pending" ] || fail '上次操作中断，请先恢复安装前版本。'
     res=/usr/local/resource/launcher/s800480_style_1
@@ -212,6 +255,7 @@ install|install-ai)
     elif [ -e "$legacy" ]; then
         [ -d "$package" ] && [ ! -L "$legacy" ] && {
             [ "$(digest "$legacy")" = "$oldboot" ] ||
+            manual_overlay ||
             cmp -s "$stage/start-desk.sh" "$legacy" ||
             cmp -s "$state/legacy.installed" "$legacy"
         } || fail '设备已有不同的桌面启动脚本，停止安装。'
@@ -233,9 +277,39 @@ install|install-ai)
     rm -f "$state/hook.new"
     available=$(df -k "$root" | awk 'END {print $(NF-2)}')
     needed=$(du -sk "$stage" | awk '{print $1 + 256}')
+    # VFAT has no hard links. On a recognized manual installation only,
+    # reference byte-identical immutable assets in place. Never move preferences.
+    shared=0
+    if [ "$mode" = legacy ] && { [ "$(digest "$legacy")" = "$manualboot" ] ||
+            { [ -f "$state/legacy.original" ] && [ "$(digest "$state/legacy.original")" = "$manualboot" ]; }; }; then
+        shared=1
+        for f in mobile.gz weather.gz pods.tgz; do
+            src="$root/desk-mobile/$f"
+            [ -f "$src" ] && [ ! -L "$src" ] && cmp -s "$stage/$f" "$src" || shared=0
+        done
+        if [ "$shared" = 1 ]; then
+            for f in mobile.gz weather.gz pods.tgz; do
+                size=$(du -k "$stage/$f" | awk '{print $1}')
+                needed=$((needed-size))
+            done
+            echo '已核对手动版的三份公共资源，原位复用并保留原启动脚本备份。'
+        fi
+    fi
     [ "$available" -ge "$needed" ] || fail '设备可写区空间不足，原时钟仍可使用。'
     mkdir "$state/new"
-    for f in $names mobile.gz weather.gz index.html desk-web RUNTIME start-desk.sh MD5SUMS; do
+    for f in $names mobile.gz weather.gz index.html desk-web desk-musicd pods.tgz PODS RUNTIME start-desk.sh MD5SUMS; do
+        if [ "$shared" = 1 ]; then
+            case "$f" in
+                mobile.gz|weather.gz|pods.tgz) continue ;;
+                MD5SUMS)
+                    awk -v dir="$root/desk-mobile/" '
+                        $2=="mobile.gz" || $2=="weather.gz" || $2=="pods.tgz" {
+                            print $1 "  " dir $2; next
+                        } {print}
+                    ' "$stage/MD5SUMS$suffix" > "$state/new/MD5SUMS"
+                    continue ;;
+            esac
+        fi
         case "$f" in
             guard|MD5SUMS) cp "$stage/$f$suffix" "$state/new/$f" ;;
             *) cp "$stage/$f" "$state/new/$f" ;;
@@ -243,7 +317,7 @@ install|install-ai)
     done
     (cd "$state/new" && md5sum -c MD5SUMS)
     chmod 755 "$state/new/guard" "$state/new/run-launcher" "$state/new/launcher" \
-        "$state/new/desk-web" "$state/new/control" "$state/new/start-desk.sh"
+        "$state/new/desk-web" "$state/new/desk-musicd" "$state/new/control" "$state/new/start-desk.sh"
     if [ "$voice_mode" = factory ]; then touch "$state/new/.factory-voice"; fi
     echo "$variant" > "$state/new/.desk-info-panel"
     if [ "$add_voice" = 1 ]; then
@@ -259,6 +333,7 @@ install|install-ai)
         if [ "$add_voice" = 0 ]; then
             [ ! -L "$state/voice-guard.sh" ] && {
                 [ "$(digest "$state/voice-guard.sh")" = 2d37fd17fdd4c2537eac8e5273769f49 ] ||
+                [ "$(digest "$state/voice-guard.sh")" = cd58735360a949f09b60a253f74ae330 ] ||
                 cmp -s "$state/guard.new" "$state/voice-guard.sh"
             } || fail '小智保护脚本已被修改，保留现有版本。'
         fi
@@ -308,8 +383,8 @@ install|install-ai)
     rm -rf "$state/old" "$state/pending"
     sync
     if [ "$mode" = factory ]; then echo "已保留原厂语音，不安装小智助手。"; fi
-    if [ "$mode" = bundled ]; then echo "小智 AI 4.1.5 已就位。首次使用请重启联网，再查看 AI 激活码并绑定。"; fi
-    echo "已自动选择${label}保护脚本，安装包已校验并写入。请正常重启设备，等待约两分钟后点「检查运行状态」。"
+    if [ "$mode" = bundled ]; then echo "小智 AI $voice_version 已就位。首次使用请重启联网，再查看 AI 激活码并绑定。"; fi
+    echo "已自动选择${label}保护脚本，安装包已校验并写入。请安全弹出磁盘、拔下电脑数据线后正常重启，等时钟出现再接线，点「检查运行状态」。"
     ;;
 *) fail '未知操作。';;
 esac

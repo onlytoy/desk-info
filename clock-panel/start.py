@@ -47,7 +47,7 @@ def create(panel=None):
             if path == "/desk-clock/preview.png":
                 preview = HERE / "preview.png"
                 if not preview.is_file():
-                    preview = HERE.parent / "factory-home/clock-faces/images/live-space.png"
+                    preview = HERE.parent / "docs/images/nas-apps.png"
                 return self.reply(200, preview.read_bytes(), "image/png")
             if path == "/desk-clock" or (not panel and path == "/"):
                 page = (HERE / "index.html").read_text(encoding="utf-8")

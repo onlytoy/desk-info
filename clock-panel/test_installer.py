@@ -88,6 +88,37 @@ exec """ + f'"{md5sum}" "$@"',
         (self.launcher.parent / "sair").write_bytes(self.running.read_bytes())
         self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
 
+    def test_previous_bundled_voice_and_private_data(self):
+        self.factory()
+        installer.prepare_voice(self.stage)
+        self.action("install-ai")
+        with zipfile.ZipFile(installer.HERE.parent/"factory-home/releases/xiaozhi-voice-4.1.5.zip") as z:
+            old = z.read("sair")
+        (self.root/"sair").write_bytes(old)
+        (self.state/"voice.md5").write_bytes(hashlib.md5(old).hexdigest().encode())
+        prefs = self.root / "desk-mobile"
+        prefs.mkdir()
+        files = ["music.access", "pair", "daily", "pod-10", "card.resume", "station-08"]
+        for name in files:
+            (prefs/name).write_bytes(b"private fixture")
+        self.action("install-ai", ok=False)
+        self.assertIn("4.1.5", self.action("install"))
+        self.assertEqual((self.root/"sair").read_bytes(), old)
+        self.action("restore")
+        for name in files:
+            self.assertEqual((prefs/name).read_bytes(), b"private fixture")
+
+    def test_media_corruption_rejected_before_install(self):
+        self.factory()
+        for name in ["pods.tgz", "PODS", "desk-musicd", "index.html"]:
+            path = self.stage/name
+            original = path.read_bytes()
+            path.write_bytes(b"broken")
+            self.action("install", ok=False)
+            self.assertFalse(self.hook.exists())
+            self.assertFalse(self.package.exists())
+            path.write_bytes(original)
+
     def test_combined_upgrade_restore(self):
         self.factory()
         self.action("install")
@@ -158,17 +189,32 @@ exec """ + f'"{md5sum}" "$@"',
                 if runtime.exists():
                     shutil.rmtree(runtime)
                 bootstrap = (self.package/"start-desk.sh").read_text(encoding="utf8")
-                for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/"]:
+                for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/", "/sys/"]:
                     bootstrap = bootstrap.replace(path, self.base.as_posix() + path)
+                usb = self.base/"sys/class/android_usb/android0"
+                usb.mkdir(parents=True, exist_ok=True)
+                (usb/"state").write_text("DISCONNECTED")
+                (usb/"functions").write_text("mass_storage,adb")
                 fake = """
 # Simulate one hour on charger power and reject startup before the button.
 ticks=0
-sleep() { ticks=$((ticks+$1)); if [ "$ticks" = 5 ]; then ticks=3595; fi; if [ "$ticks" -gt 3700 ]; then exit 2; fi; }
-pidof() { case "$1" in desk-web) return 1;; *) [ "$ticks" -ge 3600 ] && echo 101;; esac; }
+sleep() {
+    ticks=$((ticks+$1))
+    if [ "$ticks" = 5 ]; then ticks=3595; fi
+    if [ "$ticks" -ge 3600 ] && [ "$ticks" -lt 3620 ]; then
+        echo CONFIGURED > "$usb/state"
+    elif [ "$ticks" -ge 3620 ]; then
+        echo DISCONNECTED > "$usb/state"
+    fi
+    if [ "$ticks" -gt 3700 ]; then exit 2; fi
+}
+pidof() { case "$1" in desk-web|desk-musicd|podsync) return 1;; *) [ "$ticks" -ge 3600 ] && echo 101;; esac; }
 start-stop-daemon() {
     case "$4" in
-        */guard) [ "$ticks" -ge 3602 ] || exit 1; touch "$runtime/live" "$runtime/accepted" ;;
+        */guard) [ "$ticks" -ge 3627 ] || exit 1; touch "$runtime/live" "$runtime/accepted" ;;
         */desk-web) touch "$runtime/web-started" ;;
+        */desk-musicd) touch "$runtime/music-started" ;;
+        */podsync) touch "$runtime/pods-started" ;;
         *) return 1 ;;
     esac
 }
@@ -176,8 +222,9 @@ start-stop-daemon() {
                 boot = self.base/"test-boot.sh"
                 boot.write_bytes((fake+bootstrap).encode())
                 # MD5 test double fakes factory resource digests only for direct probes.
-                subprocess.run(["sh", str(boot)], env=self.env, check=True, timeout=60)
-                for name in ("keep", "web-started", "desk-web", "libclockcard.so", "desk-info-weather"):
+                result = subprocess.run(["sh", str(boot)], env=self.env, timeout=60)
+                self.assertEqual(result.returncode, 0, (runtime.parent/"desk-clock-start.log").read_text(encoding="utf8", errors="replace")[-700:])
+                for name in ("keep", "web-started", "music-started", "pods-started", "desk-musicd", "desk-web", "libclockcard.so", "desk-info-weather"):
                     self.assertTrue((runtime/name).is_file(), name)
                 for line in (self.package/"RUNTIME").read_text().splitlines():
                     digest, name = line.split()
@@ -304,7 +351,17 @@ start-stop-daemon() {
         shutil.copyfile(self.stage/"desk-web", runtime/"desk-web")
         (self.base/"proc/102").mkdir()
         shutil.copyfile(self.stage/"desk-web", self.base/"proc/102/exe")
-        (self.base/"bin/pidof").write_bytes(b'#!/bin/sh\nif [ "$1" = desk-web ]; then echo 102; else echo 101; fi\n')
+        import tarfile
+        pods = runtime.parent / "desk-pods"
+        pods.mkdir()
+        with tarfile.open(self.stage/"pods.tgz") as z:
+            (pods/"podsync").write_bytes(z.extractfile("podsync").read())
+        shutil.copyfile(self.stage/"desk-musicd", runtime/"desk-musicd")
+        for pid, source in ((103, runtime/"desk-musicd"), (104, pods/"podsync")):
+            exe = self.base / f"proc/{pid}/exe"
+            exe.parent.mkdir()
+            shutil.copyfile(source, exe)
+        (self.base/"bin/pidof").write_bytes(b'#!/bin/sh\ncase "$1" in desk-web) echo 102;; desk-musicd) echo 103;; podsync) echo 104;; *) echo 101;; esac\n')
         shutil.copyfile(runtime / "run-launcher", self.launcher)
         for name in ("launcher.res", "launcher_zh_CN.str"):
             shutil.copyfile(runtime / name, res / name)
@@ -316,6 +373,39 @@ start-stop-daemon() {
         (runtime / "guard").write_bytes(b"unknown")
         self.assertIn("无法识别", self.action("install", ok=False))
         self.assertEqual((self.package / "guard").read_bytes(), (self.stage / "guard.compat").read_bytes())
+
+    def test_known_manual_overlay_uses_shared_files_and_restores(self):
+        self.package.mkdir()
+        for name in installer.FILES:
+            shutil.copyfile(self.stage/name, self.package/name)
+        for name in ("libclockcard.so", "desk-info-weather"):
+            (self.package/name).write_bytes(b"baseline")
+        legacy = self.root / "start_desk.sh"
+        legacy.write_bytes(b"known synthetic manual startup\n")
+        self.script.write_bytes(self.script.read_bytes().replace(
+            b"884b22809e28be4746c1000d87a8aaaf", hashlib.md5(legacy.read_bytes()).hexdigest().encode()))
+        self.hook.write_bytes((f'[ ! -x {legacy.as_posix()} ] || {legacy.as_posix()} &\n').encode())
+        original_hook = self.hook.read_bytes()
+        prefs = self.root / "desk-mobile"
+        prefs.mkdir()
+        (prefs/"pair").write_bytes(b"private")
+        for name in ("pods.tgz", "mobile.gz", "weather.gz"):
+            shutil.copyfile(self.stage/name,prefs/name)
+        df = self.base/"bin/df"
+        df.write_bytes(df.read_bytes().replace(b"9900",b"1800"))
+        (prefs/"mobile.gz").write_bytes(b"changed")
+        self.assertIn("空间不足",self.action("install",ok=False))
+        shutil.copyfile(self.stage/"mobile.gz",prefs/"mobile.gz")
+        self.assertIn("原位复用",self.action("install"))
+        self.assertIn("原位复用",self.action("install"))
+        self.assertFalse((self.package/"pods.tgz").exists())
+        self.assertEqual(self.hook.read_bytes(),original_hook)
+        self.assertEqual((self.state/"original/libclockcard.so").read_bytes(),b"baseline")
+        self.action("restore")
+        self.assertEqual((self.package/"libclockcard.so").read_bytes(),b"baseline")
+        self.assertEqual(legacy.read_bytes(),b"known synthetic manual startup\n")
+        self.assertEqual((prefs/"pair").read_bytes(),b"private")
+        self.assertEqual((prefs/"mobile.gz").read_bytes(),(self.stage/"mobile.gz").read_bytes())
 
     def test_existing_install_and_interrupted_update(self):
         self.package.mkdir()
@@ -426,7 +516,7 @@ class BrowserEntry(unittest.TestCase):
         self.assertIn("只装或更新桌面", page)
         self.assertIn("桌面＋小智 AI", page)
         self.assertIn("自动选版", page)
-        self.assertIn("v1.2.0-beta.4", page)
+        self.assertIn("v1.2.0-beta.5.2", page)
         self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()

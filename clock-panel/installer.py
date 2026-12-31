@@ -10,12 +10,12 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-FILENAME = "desk-clock-runtime-1.2.0-beta.2.zip"
-ARCHIVE_SHA = "d065e024192a5c048cabd8bd50f20dbfbde9f91f1b7da6370a03b83435f5024e"
-VOICE_FILE = "xiaozhi-voice-4.1.5.zip"
-VOICE_SHA = "9239d9104d6f290756aa9c58647b9ed8bba9771f61d6ba1666c7ce14145c20de"
+FILENAME = "desk-clock-runtime-1.2.0-beta.5.zip"
+ARCHIVE_SHA = "14d73d11f4436c53df7e26bff2acd0554c274366e8387c2168794987e2800d9c"
+VOICE_FILE = "xiaozhi-voice-4.0.7-desk5.zip"
+VOICE_SHA = "388ba0f70c845302e9b5a77f328027e764ceabf045d7579f19ddcde5e2e3a0f4"
 FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str control".split()
-EXTRAS = "mobile.gz weather.gz desk-web index.html".split()
+EXTRAS = "mobile.gz weather.gz desk-web index.html desk-musicd pods.tgz PODS".split()
 
 
 def stock_voice_guard(guard):

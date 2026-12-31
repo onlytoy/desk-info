@@ -14,11 +14,31 @@ fallback() {
 (cd "$package" && md5sum -c MD5SUMS) || fallback 'Clock files damaged'
 # Charger power can run test.sh hours before the power button starts the apps.
 echo "$(date +%T) Waiting for launcher and idle voice"
+# The stock USB transfer screen holds launcher open even when voice is idle.
+usb=/sys/class/android_usb/android0
+waiting_usb=0
 stable=0
 last=
 while :; do
     [ ! -e "$runtime" ] && [ -d "$package" ] || exit 0
     [ ! -e /var/upgrade/.desk-info-panel-v1/voice-disabled ] || exit 0
+    if [ "$(cat "$usb/state" 2>/dev/null)" = CONFIGURED ] &&
+       grep -q mass_storage "$usb/functions" 2>/dev/null; then
+        if [ "$waiting_usb" = 0 ]; then
+            echo "$(date +%T) Waiting for USB transfer mode to end"
+            waiting_usb=1
+        fi
+        last=
+        stable=0
+        sleep 3
+        continue
+    fi
+    if [ "$waiting_usb" = 1 ]; then
+        echo "$(date +%T) USB disconnected, waiting for stock launcher"
+        waiting_usb=0
+        sleep 5
+        continue
+    fi
     if [ ! -e "$package/.factory-voice" ] && [ ! -s /tmp/sair_state.json ]; then
         last=
         sleep 5
@@ -56,11 +76,22 @@ done
 echo "$(date +%T) Ready launcher=$launcher voice=$voice"
 mkdir "$runtime" || exit 1
 mkdir -p "$prefs" || fallback 'Could not open preferences'
-for file in guard run-launcher launcher launcher.res launcher_zh_CN.str control desk-web; do
+for file in guard run-launcher launcher launcher.res launcher_zh_CN.str control desk-web desk-musicd; do
     cp -p "$package/$file" "$runtime/$file" || fallback "Could not copy $file"
 done
-gzip -dc "$package/mobile.gz" > "$runtime/libclockcard.so" &&
-gzip -dc "$package/weather.gz" > "$runtime/desk-info-weather" &&
+assets=$package
+if grep -Fq "  $prefs/mobile.gz" "$package/MD5SUMS"; then
+    assets=$prefs
+    for file in mobile.gz weather.gz pods.tgz; do
+        grep -Fq "  $prefs/$file" "$package/MD5SUMS" || fallback 'Incomplete shared asset manifest'
+    done
+fi
+pods=/tmp/desk-pods
+[ ! -L "$pods" ] && mkdir -p "$pods" &&
+(cd "$pods" && tar xzf - < "$assets/pods.tgz" && md5sum -c "$package/PODS") &&
+chmod 755 "$pods/podsync" || fallback 'Podcast extraction or verification failed'
+gzip -dc "$assets/mobile.gz" > "$runtime/libclockcard.so" &&
+gzip -dc "$assets/weather.gz" > "$runtime/desk-info-weather" &&
 (cd "$runtime" && md5sum -c "$package/RUNTIME") &&
 chmod 755 "$runtime/libclockcard.so" "$runtime/desk-info-weather" || fallback 'Runtime verification failed'
 start-stop-daemon -S -b -x "$runtime/guard" || fallback 'Could not start the desktop guard'
@@ -96,6 +127,12 @@ for n in $(seq 1 8); do
     [ ! -e "$runtime/finished" ] || fallback 'Desktop guard restored the original launcher'
     if [ -e "$runtime/accepted" ]; then
         echo "$(date +%T) Standalone desktop started, launcher=$running voice=$voice"
+        if [ -z "$(pidof podsync)" ]; then
+            start-stop-daemon -S -b -x "$pods/podsync" || echo 'Podcast service failed to start'
+        fi
+        if [ -z "$(pidof desk-musicd)" ]; then
+            start-stop-daemon -S -b -x "$runtime/desk-musicd" || echo 'Music service failed to start'
+        fi
         if [ -z "$(pidof desk-web)" ]; then
             start-stop-daemon -S -b -x "$runtime/desk-web" || echo 'Phone controls failed to start'
         fi
