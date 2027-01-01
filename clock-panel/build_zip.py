@@ -51,7 +51,7 @@ def build(output, windows=None):
     notes = notes.split("### 三页桌面和动态时钟", 1)[1].split("### 本次验证范围", 1)[0]
     notes = notes.replace("docs/images/nas-apps.png", "preview.png").replace("docs/", "")
     notes = notes.replace("旧 USB 包随附的小智 4.1.5", "旧版 USB 包随附的小智 4.1.5")
-    notes = "# 智伴 1X · v1.2.0-beta.5.2 预发布版\n\n[安装与恢复](README.md) · [NAS 设置](nas-music.md)\n\n## 三页桌面和动态时钟" + notes
+    notes = "# 智伴 1X · v1.2.0-beta.5.3 预发布版\n\n[安装与恢复](README.md) · [NAS 设置](nas-music.md)\n\n## 电台音量修复\n\n内置和自定义电台沿用机身音量，开播、切台和重连时不再设定固定值。\n\n## 三页桌面和动态时钟" + notes
     files["VERSION.md"] = notes.replace("\n### ", "\n## ").rstrip().encode("utf8") + b"\n"
     if windows:
         files.update(windows_files(windows))

@@ -76,7 +76,14 @@ if [ "$action" = status ]; then
     esac
     if accepted; then
         for f in $names; do
-            cmp -s "$package/$f" "$runtime/$f" || fail '运行文件与安装包不同，请正常重启后再检查。'
+            source_file=$package/$f
+            case "$f" in
+                launcher|launcher.res)
+                    if grep -Fxq "$(digest "$runtime/$f")  $state/original/$f" "$package/MD5SUMS" 2>/dev/null; then
+                        source_file=$state/original/$f
+                    fi ;;
+            esac
+            cmp -s "$source_file" "$runtime/$f" || fail '运行文件与安装包不同，请正常重启后再检查。'
         done
         if [ ! -f "$package/RUNTIME" ]; then
             echo '检测到旧版时钟，点「只装或更新桌面」升级。'
@@ -279,36 +286,39 @@ install|install-ai)
     needed=$(du -sk "$stage" | awk '{print $1 + 256}')
     # VFAT has no hard links. On a recognized manual installation only,
     # reference byte-identical immutable assets in place. Never move preferences.
-    shared=0
+    shared=""
     if [ "$mode" = legacy ] && { [ "$(digest "$legacy")" = "$manualboot" ] ||
             { [ -f "$state/legacy.original" ] && [ "$(digest "$state/legacy.original")" = "$manualboot" ]; }; }; then
-        shared=1
-        for f in mobile.gz weather.gz pods.tgz; do
-            src="$root/desk-mobile/$f"
-            [ -f "$src" ] && [ ! -L "$src" ] && cmp -s "$stage/$f" "$src" || shared=0
+        for f in mobile.gz weather.gz pods.tgz launcher launcher.res; do
+            case "$f" in
+                launcher|launcher.res)
+                    # Only an earlier completed USB migration has a stable original directory.
+                    [ -f "$state/managed" ] && [ ! -L "$state/original" ] || continue
+                    src="$state/original/$f" ;;
+                *) src="$root/desk-mobile/$f" ;;
+            esac
+            [ -f "$src" ] && [ ! -L "$src" ] && cmp -s "$stage/$f" "$src" || continue
+            shared="$shared $src"
+            size=$(du -k "$stage/$f" | awk '{print $1}')
+            needed=$((needed-size))
         done
-        if [ "$shared" = 1 ]; then
-            for f in mobile.gz weather.gz pods.tgz; do
-                size=$(du -k "$stage/$f" | awk '{print $1}')
-                needed=$((needed-size))
-            done
-            echo '已核对手动版的三份公共资源，原位复用并保留原启动脚本备份。'
-        fi
+        if [ -n "$shared" ]; then echo '已校验相同资源，原位复用并保留原启动脚本备份。'; fi
     fi
     [ "$available" -ge "$needed" ] || fail '设备可写区空间不足，原时钟仍可使用。'
     mkdir "$state/new"
     for f in $names mobile.gz weather.gz index.html desk-web desk-musicd pods.tgz PODS RUNTIME start-desk.sh MD5SUMS; do
-        if [ "$shared" = 1 ]; then
-            case "$f" in
-                mobile.gz|weather.gz|pods.tgz) continue ;;
-                MD5SUMS)
-                    awk -v dir="$root/desk-mobile/" '
-                        $2=="mobile.gz" || $2=="weather.gz" || $2=="pods.tgz" {
-                            print $1 "  " dir $2; next
-                        } {print}
-                    ' "$stage/MD5SUMS$suffix" > "$state/new/MD5SUMS"
-                    continue ;;
-            esac
+        if [ -n "$shared" ]; then
+            case "$shared " in *"/$f "*) continue ;; esac
+            if [ "$f" = MD5SUMS ]; then
+                awk -v paths="$shared" '
+                    BEGIN { n=split(paths,p," "); for(i=1;i<=n;i++) {
+                        name=p[i]; sub(/^.*\//,"",name); path[name]=p[i]
+                    } }
+                    $2 in path { print $1 "  " path[$2]; next }
+                    { print }
+                ' "$stage/MD5SUMS$suffix" > "$state/new/MD5SUMS"
+                continue
+            fi
         fi
         case "$f" in
             guard|MD5SUMS) cp "$stage/$f$suffix" "$state/new/$f" ;;
@@ -316,7 +326,8 @@ install|install-ai)
         esac
     done
     (cd "$state/new" && md5sum -c MD5SUMS)
-    chmod 755 "$state/new/guard" "$state/new/run-launcher" "$state/new/launcher" \
+    if [ -f "$state/new/launcher" ]; then chmod 755 "$state/new/launcher"; fi
+    chmod 755 "$state/new/guard" "$state/new/run-launcher" \
         "$state/new/desk-web" "$state/new/desk-musicd" "$state/new/control" "$state/new/start-desk.sh"
     if [ "$voice_mode" = factory ]; then touch "$state/new/.factory-voice"; fi
     echo "$variant" > "$state/new/.desk-info-panel"

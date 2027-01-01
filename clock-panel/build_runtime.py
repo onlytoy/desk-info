@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1] / "factory-home"
 RELEASES = ROOT / "releases"
-RUNTIME = "desk-clock-runtime-1.2.0-beta.5.zip"
+RUNTIME = "desk-clock-runtime-1.2.0-beta.5.3.zip"
 
 
 def require(path, digest):
@@ -19,7 +19,7 @@ def require(path, digest):
 
 
 # Only these public, reviewed artifacts may be taken from a development tree.
-APP = {'mobile.gz': '8aca15c185d584e4c8ba8c9b4f1d3f52708841ce51f70b9ca2fe2f77f7bc216d',
+APP = {'mobile.gz': '8bd2be438178b7d82c78643acaaa0bd17d23eeeedd064609046bd32160228329',
        'weather.gz': 'fcce5305da766144ec6337e2d441b60c98073cf53b11cd4c2f8581255c9cf677',
        'desk-musicd': 'b4b7d07d0c6f59cacfa84b4a683d0263d09444b1af9380cdb6045b0380c86a49',
        'index.html': '1225630311828a432895d230770506b89f8cf25b31a9291418ed57ca3c41a5ef',

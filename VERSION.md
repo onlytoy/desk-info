@@ -1,5 +1,22 @@
 # 智伴 1X 时钟桌面版本记录
 
+## v1.2.0-beta.5.3 · 电台音量跟随机身调节
+
+**[下载 Windows 10 / 11 x64 一键安装包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.5.3/desk-clock-usb-windows-x64-v1.2.0-beta.5.3.zip)** · [SHA-256 校验文件](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.5.3/desk-clock-usb-windows-x64-v1.2.0-beta.5.3.zip.sha256) · [安装与恢复](clock-panel/README.md)
+
+适用于智伴 1X（GS705B，800 × 480）。本次预发布保留 beta.5.2 的三页桌面、音乐、播客和多闹钟功能。
+
+- **电台音量**　修复了电台开播时将播放器音量固定为 24 的问题。内置台和自定义台都沿用机身音量，切台和网络重连时也不再写入固定值。首次播放前建议先调低音量，不同电台的节目响度可能有差异。
+- **升级占用空间**　从受支持的手动版迁移或再次升级时，安装器会逐个核对桌面、天气和播客资源，复用内容相同的文件。请保留设备上的 `desk-mobile` 和 `.desk-info-panel-v1` 目录，启动和回退可能用到其中的文件。
+
+### 从旧版升级
+
+1. 将新版 Windows ZIP 完整解压到新目录，双击 `clock-panel/start.cmd`。电脑需有可用的 USB 驱动，智伴需已开启并授权 ADB。
+2. 只连接一台智伴，检测并核对设备，选择「只装或更新桌面」。已有小智、手机配对和个人设置会保留。无需先恢复原厂桌面。
+3. 写入期间保持供电，不要拔线。提示成功后，若出现可移动磁盘请先安全弹出，**拔下电脑数据线再正常重启**。等时钟出现后，接回 USB 并点「检查运行状态」。
+
+**实测范围**　在一台智伴 1X 上完成 USB 升级和重启，确认中国之声、上海新闻广播均进入播放状态，现场试听确认音量可以调低。未逐档验证切台前后的音量，也未模拟断网重连。
+
 ## v1.2.0-beta.5.2 · 三页桌面、音乐与多闹钟
 
 **[下载 Windows 10 / 11 x64 一键安装包](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.5.2/desk-clock-usb-windows-x64-v1.2.0-beta.5.2.zip)** · [SHA-256 校验文件](https://github.com/onlytoy/desk-info/releases/download/clock-panel-v1.2.0-beta.5.2/desk-clock-usb-windows-x64-v1.2.0-beta.5.2.zip.sha256) · [安装与恢复](clock-panel/README.md) · [手机配置 NAS](docs/nas-music.md)

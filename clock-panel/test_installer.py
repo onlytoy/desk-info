@@ -185,17 +185,21 @@ exec """ + f'"{md5sum}" "$@"',
                 if stock:
                     self.factory()
                 self.action("install")
-                runtime = self.base/"tmp/desk-clock-canary-20261123"
-                if runtime.exists():
-                    shutil.rmtree(runtime)
-                bootstrap = (self.package/"start-desk.sh").read_text(encoding="utf8")
-                for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/", "/sys/"]:
-                    bootstrap = bootstrap.replace(path, self.base.as_posix() + path)
-                usb = self.base/"sys/class/android_usb/android0"
-                usb.mkdir(parents=True, exist_ok=True)
-                (usb/"state").write_text("DISCONNECTED")
-                (usb/"functions").write_text("mass_storage,adb")
-                fake = """
+                self.assert_boot(stock)
+                self.action("restore")
+
+    def assert_boot(self, stock):
+        runtime = self.base/"tmp/desk-clock-canary-20261123"
+        if runtime.exists():
+            shutil.rmtree(runtime)
+        bootstrap = (self.package/"start-desk.sh").read_text(encoding="utf8")
+        for path in ["/tmp/", "/var/upgrade", "/usr/bin/sair", "/proc/", "/sys/"]:
+            bootstrap = bootstrap.replace(path, self.base.as_posix() + path)
+        usb = self.base/"sys/class/android_usb/android0"
+        usb.mkdir(parents=True, exist_ok=True)
+        (usb/"state").write_text("DISCONNECTED")
+        (usb/"functions").write_text("mass_storage,adb")
+        fake = """
 # Simulate one hour on charger power and reject startup before the button.
 ticks=0
 sleep() {
@@ -219,19 +223,18 @@ start-stop-daemon() {
     esac
 }
 """
-                boot = self.base/"test-boot.sh"
-                boot.write_bytes((fake+bootstrap).encode())
-                # MD5 test double fakes factory resource digests only for direct probes.
-                result = subprocess.run(["sh", str(boot)], env=self.env, timeout=60)
-                self.assertEqual(result.returncode, 0, (runtime.parent/"desk-clock-start.log").read_text(encoding="utf8", errors="replace")[-700:])
-                for name in ("keep", "web-started", "music-started", "pods-started", "desk-musicd", "desk-web", "libclockcard.so", "desk-info-weather"):
-                    self.assertTrue((runtime/name).is_file(), name)
-                for line in (self.package/"RUNTIME").read_text().splitlines():
-                    digest, name = line.split()
-                    self.assertEqual(hashlib.md5((runtime/name).read_bytes()).hexdigest(), digest)
-                self.assertIn(b"manager_control", (runtime/"guard").read_bytes())
-                self.assertEqual(stock, b"readlink" in (runtime/"guard").read_bytes())
-                self.action("restore")
+        boot = self.base/"test-boot.sh"
+        boot.write_bytes((fake+bootstrap).encode())
+        # MD5 test double fakes factory resource digests only for direct probes.
+        result = subprocess.run(["sh", str(boot)], env=self.env, timeout=60)
+        self.assertEqual(result.returncode, 0, (runtime.parent/"desk-clock-start.log").read_text(encoding="utf8", errors="replace")[-700:])
+        for name in ("keep", "web-started", "music-started", "pods-started", "desk-musicd", "desk-web", "libclockcard.so", "desk-info-weather"):
+            self.assertTrue((runtime/name).is_file(), name)
+        for line in (self.package/"RUNTIME").read_text().splitlines():
+            digest, name = line.split()
+            self.assertEqual(hashlib.md5((runtime/name).read_bytes()).hexdigest(), digest)
+        self.assertIn(b"manager_control", (runtime/"guard").read_bytes())
+        self.assertEqual(stock, b"readlink" in (runtime/"guard").read_bytes())
 
     def test_upgrade_managed_v11_preserves_preferences_and_restore(self):
         self.env["TEST_STOCK"] = "53896a492dba21bf0e6471239eb78777"
@@ -374,6 +377,12 @@ start-stop-daemon() {
         self.assertIn("无法识别", self.action("install", ok=False))
         self.assertEqual((self.package / "guard").read_bytes(), (self.stage / "guard.compat").read_bytes())
 
+    def test_radio_leaves_volume_to_native_player(self):
+        player = gzip.decompress((self.stage / "mobile.gz").read_bytes())
+        for name in (b"mp_open", b"mp_set_file", b"mp_play"):
+            self.assertIn(name + b"\0", player)
+        self.assertNotIn(b"mp_set_volume", player)
+
     def test_known_manual_overlay_uses_shared_files_and_restores(self):
         self.package.mkdir()
         for name in installer.FILES:
@@ -392,12 +401,20 @@ start-stop-daemon() {
         for name in ("pods.tgz", "mobile.gz", "weather.gz"):
             shutil.copyfile(self.stage/name,prefs/name)
         df = self.base/"bin/df"
-        df.write_bytes(df.read_bytes().replace(b"9900",b"1800"))
+        df.write_bytes(df.read_bytes().replace(b"9900",b"1205"))
         (prefs/"mobile.gz").write_bytes(b"changed")
         self.assertIn("空间不足",self.action("install",ok=False))
         shutil.copyfile(self.stage/"mobile.gz",prefs/"mobile.gz")
         self.assertIn("原位复用",self.action("install"))
+        # A migrated device has space for the changed desktop only if
+        # identical resources stay in their original, verified locations.
+        (prefs/"mobile.gz").write_bytes(b"previous desktop kept for rollback")
         self.assertIn("原位复用",self.action("install"))
+        self.assertTrue((self.package/"mobile.gz").is_file())
+        self.assertFalse((self.package/"launcher.res").exists())
+        self.assert_boot(False)
+        self.assertEqual((self.base/"tmp/desk-clock-canary-20261123/launcher.res").read_bytes(),
+                         (self.stage/"launcher.res").read_bytes())
         self.assertFalse((self.package/"pods.tgz").exists())
         self.assertEqual(self.hook.read_bytes(),original_hook)
         self.assertEqual((self.state/"original/libclockcard.so").read_bytes(),b"baseline")
@@ -405,7 +422,7 @@ start-stop-daemon() {
         self.assertEqual((self.package/"libclockcard.so").read_bytes(),b"baseline")
         self.assertEqual(legacy.read_bytes(),b"known synthetic manual startup\n")
         self.assertEqual((prefs/"pair").read_bytes(),b"private")
-        self.assertEqual((prefs/"mobile.gz").read_bytes(),(self.stage/"mobile.gz").read_bytes())
+        self.assertEqual((prefs/"mobile.gz").read_bytes(),b"previous desktop kept for rollback")
 
     def test_existing_install_and_interrupted_update(self):
         self.package.mkdir()
@@ -516,7 +533,7 @@ class BrowserEntry(unittest.TestCase):
         self.assertIn("只装或更新桌面", page)
         self.assertIn("桌面＋小智 AI", page)
         self.assertIn("自动选版", page)
-        self.assertIn("v1.2.0-beta.5.2", page)
+        self.assertIn("v1.2.0-beta.5.3", page)
         self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()

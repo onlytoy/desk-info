@@ -10,8 +10,8 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-FILENAME = "desk-clock-runtime-1.2.0-beta.5.zip"
-ARCHIVE_SHA = "14d73d11f4436c53df7e26bff2acd0554c274366e8387c2168794987e2800d9c"
+FILENAME = "desk-clock-runtime-1.2.0-beta.5.3.zip"
+ARCHIVE_SHA = "f9d9cc76d18d1c1acb5cdef4cc126623b9f4262e5e22289034e0360df2a94717"
 VOICE_FILE = "xiaozhi-voice-4.0.7-desk5.zip"
 VOICE_SHA = "388ba0f70c845302e9b5a77f328027e764ceabf045d7579f19ddcde5e2e3a0f4"
 FILES = "guard run-launcher launcher launcher.res launcher_zh_CN.str control".split()

@@ -76,22 +76,28 @@ done
 echo "$(date +%T) Ready launcher=$launcher voice=$voice"
 mkdir "$runtime" || exit 1
 mkdir -p "$prefs" || fallback 'Could not open preferences'
+asset() {
+    case "$1" in
+        launcher|launcher.res) dir=/var/upgrade/.desk-info-panel-v1/original ;;
+        mobile.gz|weather.gz|pods.tgz) dir=$prefs ;;
+        *) dir=$package ;;
+    esac
+    if [ "$dir" != "$package" ] && grep -Fq "  $dir/$1" "$package/MD5SUMS"; then
+        echo "$dir/$1"
+    else
+        echo "$package/$1"
+    fi
+}
 for file in guard run-launcher launcher launcher.res launcher_zh_CN.str control desk-web desk-musicd; do
-    cp -p "$package/$file" "$runtime/$file" || fallback "Could not copy $file"
+    cp -p "$(asset "$file")" "$runtime/$file" || fallback "Could not copy $file"
 done
-assets=$package
-if grep -Fq "  $prefs/mobile.gz" "$package/MD5SUMS"; then
-    assets=$prefs
-    for file in mobile.gz weather.gz pods.tgz; do
-        grep -Fq "  $prefs/$file" "$package/MD5SUMS" || fallback 'Incomplete shared asset manifest'
-    done
-fi
+chmod 755 "$runtime/launcher" || fallback 'Could not enable launcher'
 pods=/tmp/desk-pods
 [ ! -L "$pods" ] && mkdir -p "$pods" &&
-(cd "$pods" && tar xzf - < "$assets/pods.tgz" && md5sum -c "$package/PODS") &&
+(cd "$pods" && tar xzf - < "$(asset pods.tgz)" && md5sum -c "$package/PODS") &&
 chmod 755 "$pods/podsync" || fallback 'Podcast extraction or verification failed'
-gzip -dc "$assets/mobile.gz" > "$runtime/libclockcard.so" &&
-gzip -dc "$assets/weather.gz" > "$runtime/desk-info-weather" &&
+gzip -dc "$(asset mobile.gz)" > "$runtime/libclockcard.so" &&
+gzip -dc "$(asset weather.gz)" > "$runtime/desk-info-weather" &&
 (cd "$runtime" && md5sum -c "$package/RUNTIME") &&
 chmod 755 "$runtime/libclockcard.so" "$runtime/desk-info-weather" || fallback 'Runtime verification failed'
 start-stop-daemon -S -b -x "$runtime/guard" || fallback 'Could not start the desktop guard'
