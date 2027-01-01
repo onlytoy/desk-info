@@ -11,6 +11,7 @@ import webbrowser
 # Embedded Python isolates sys.path and omits the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from installer import HERE, detect, perform
+from compatibility import inspect_usb
 
 
 def create(panel=None):
@@ -84,7 +85,9 @@ def create(panel=None):
                 if not busy.acquire(blocking=False):
                     raise ValueError("正在操作设备，请稍后再试。")
                 try:
-                    if data["action"] == "detect":
+                    if data["action"] == "inspect":
+                        result = inspect_usb(data.get("version", ""))
+                    elif data["action"] == "detect":
                         _, serial = detect()
                         result = dict(serial=serial, message="USB 已连接。核对上方序列号后即可安装或检查状态。")
                     else:

@@ -16,31 +16,96 @@ button:enabled:hover{background:#e2f4ee}.primary,.primary:enabled:hover{backgrou
 button:disabled{opacity:.48;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#21484c;font:inherit;margin:7px 0 0}
 small{color:#526970}a{color:#075952}#serial{overflow-wrap:anywhere}#result[data-error=true]{color:#a33125}
 #report{border-left:4px solid #268e79}#report h2{font-size:16px}
+.checkbar{display:flex;gap:13px;flex-wrap:wrap;align-items:center;margin-top:15px}
+.checkbar button{margin:0}.checkbar label{color:#395561;font-size:14px}
+input{color:#173f43;border:1px solid #a9bfbc;border-radius:9px;font:inherit;padding:10px;width:126px;margin-left:5px}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(246px,100%),1fr));gap:12px;margin:18px 0 12px}
+.choice{background:#eff7f4;border-radius:12px;padding:14px 16px;font-size:15px}
+.choice span{display:inline-block;font-size:13px;font-weight:650;background:#d3ece2;color:#105d4d;border-radius:6px;padding:2px 7px;margin-left:9px}
+.choice p{font-size:14px;margin:6px 0 0}
+.compat,.retry,.space{background:#fff7e8}.compat span,.retry span,.space span{background:#f9e6be;color:#77440a}
+.blocked{background:#fff1ed}.blocked span{background:#fbdcd4;color:#9c3721}
+summary{cursor:pointer;color:#106a5b;font-size:15px}#diagnostic{font:13px/1.7 monospace;background:#f3f6f7;border-radius:10px;padding:12px}
 @media(max-width:650px){main{margin:1vh auto;padding:0 12px}header,section{padding:17px}header{display:block}header img{margin-top:16px;width:100%}button{padding:9px 11px;font-size:15px}#serial{display:block;margin-top:7px}}
 </style>
 <main>
 <!--PANEL_LINK-->
-<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.5.3 · 预发布版</small><h1>三页时钟桌面</h1>
+<header><div><small>智伴 1X · USB 自动选版 v1.2.0-beta.5.4 · 预发布版</small><h1>三页时钟桌面</h1>
 <p>动态时钟 · 网络电台 · 播客 · 多闹钟</p><p>音乐支持内存卡和 NAS · 手机管理</p></div>
 <img alt="三页桌面应用入口" src="/desk-clock/preview.png"></header>
-<section><h2><b>1</b>连接机器人</h2>
-<p>用 USB 数据线连接一台智伴 1X，保持供电。等桌面和语音启动后，检测并核对设备。</p>
-<button id="detect">检测 USB 设备</button><small id="serial">等待检测</small></section>
+<section id="check"><h2><b>1</b>检测 USB 设备与兼容性</h2>
+<p>用数据线连接一台已开机的智伴 1X，等桌面和语音启动。系统 1.0 也可先检测，检测不会安装或重启设备。</p>
+<div class="checkbar">
+<label>系统版本 <input id="version" inputmode="decimal" placeholder="选填，如 1.0" maxlength="7" pattern="[0-9]\.[0-9]{1,2}(\.[0-9]{1,2})?"></label>
+<button id="detect" class="primary">兼容性检测</button><small id="serial">等待连接</small></div>
+<div id="diagnosis" hidden>
+<div id="choices" aria-live="polite"></div>
+<details><summary>查看检测报告</summary><pre id="diagnostic"></pre></details>
+<button id="export" disabled>导出检测报告 (.txt)</button>
+<p><small>只保存到电脑，需手动发送给维护者。报告不含序列号、网络地址、配对码、账号或个人配置。</small></p>
+</div></section>
 <section><h2><b>2</b>选择安装内容</h2>
-<p>只装桌面会保留原厂语音或已有的小智。原厂语音用户也可以一起安装小智 AI 4.0.7-desk5（含桌面语音联动）。</p>
+<p>请先核对上方的序列号和检测结果。只装桌面会保留原厂语音或已有的小智。原厂语音用户也可以一起安装小智 AI 4.0.7-desk5（含桌面语音联动）。</p>
 <button class="primary" id="install" disabled>只装或更新桌面</button><button id="install-ai" disabled>桌面＋小智 AI</button>
 <p><small>小智需联网并绑定个人账号，语音对话由云端处理。如已有小智，请选择「只装或更新桌面」。</small></p></section>
 <section><h2><b>3</b>重启后检查</h2>
-<p>写入成功后，如出现磁盘请先安全弹出。拔下电脑数据线再重启，等约两分钟，看到时钟后再接线检测。若停在 USB 传输页，拔线后会自动继续启动。音乐连接请在智伴「手机管理」中配对，打开「音乐 → NAS 设置」。首次使用小智请查看激活码，在 <a href="https://xiaozhi.me/" target="_blank" rel="noreferrer">小智控制台</a> 添加设备。</p>
+<p>写入成功后，如出现磁盘请先安全弹出。拔下电脑数据线再重启，等约两分钟，看到时钟后再接线，点「兼容性检测」重新识别设备。若停在 USB 传输页，拔线后会自动继续启动。音乐连接请在智伴「手机管理」中配对，打开「音乐 → NAS 设置」。首次使用小智请查看激活码，在 <a href="https://xiaozhi.me/" target="_blank" rel="noreferrer">小智控制台</a> 添加设备。</p>
 <button id="status" disabled>检查运行状态</button><button id="activation" disabled>查看 AI 激活码</button><button id="restore" disabled>恢复安装前版本</button></section>
-<section aria-live="polite" id="report"><h2>操作结果</h2><pre id="result">连接设备后，点「检测 USB 设备」。</pre></section>
+<section aria-live="polite" id="report"><h2>操作结果</h2><pre id="result">连接设备后，点「兼容性检测」。</pre></section>
 <small>恢复会回到首次 USB 安装前的桌面，并移除本包新装的小智程序，保留个人设置。</small>
 </main>
 <script>
-let serial = '', hideCode;
+let serial = '', hideCode, check;
+
 const buttons = [...document.querySelectorAll('button')];
 const byId = id => document.getElementById(id);
+function controls() {
+  buttons.forEach(b => {
+    const row = check?.rows.find(r => r.action === b.id);
+    b.disabled = b.id === 'detect' ? false : b.id === 'export' ? !check
+      : !serial || (b.id.startsWith('install') && !row?.allowed);
+  });
+  byId('version').disabled = false;
+}
+function resetCheck() {
+  check = null;
+  serial = '';
+  byId('diagnosis').hidden = true;
+  byId('diagnostic').textContent = '';
+  byId('serial').textContent = '等待检测';
+}
+function showCheck(data) {
+  check = data;
+  serial = data.serial;
+  byId('serial').textContent = serial ? '本机核对序列号  ' + serial : '未确认设备';
+  byId('diagnostic').textContent = data.report;
+  byId('choices').replaceChildren(...data.rows.map(row => {
+    const box = document.createElement('div');
+    box.className = 'choice ' + row.status;
+    for (const [tag, text] of [['strong', row.label], ['span', row.title], ['p', row.reason]]) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      box.append(el);
+    }
+    return box;
+  }));
+  byId('diagnosis').hidden = false;
+}
+function download() {
+  if (!check) return;
+  const file = new Blob(['\uFEFF', check.report], {type:'text/plain;charset=utf-8'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = 'zhiban-compat-v1.2.0-beta.5.4.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
 async function action(id) {
+  if (id === 'export') return download();
+  const inspecting = id === 'detect';
+  if (inspecting && !byId('version').reportValidity()) return;
   const warning = {
     install: '将更新预发布版桌面，保留已有语音。',
     'install-ai': '小智将接管原厂语音。语音对话会发送到云端，需联网并绑定自己的小智账号。已有小智请选只装桌面。',
@@ -51,17 +116,31 @@ async function action(id) {
   clearTimeout(hideCode);
   byId('result').dataset.error = 'false';
   buttons.forEach(b => b.disabled = true);
+  byId('version').disabled = true;
   byId('result').textContent = id === 'install' ? '正在核对桌面并自动选择版本，请保持 USB 连接…' : '正在处理，请保持 USB 连接…';
-  if (id === 'detect') {serial = ''; byId('serial').textContent = '等待检测';}
+  if (inspecting) {
+    resetCheck();
+    byId('serial').textContent = '正在核对设备…';
+    byId('result').textContent = '正在检测，不会自动安装…';
+  }
   try {
-    const response = await fetch('/desk-clock/action', {method:'POST',headers:{'Content-Type':'application/json','X-Clock-Token':'__TOKEN__'},body:JSON.stringify({action:id,serial})});
+    const response = await fetch('/desk-clock/action', {method:'POST',headers:{'Content-Type':'application/json','X-Clock-Token':'__TOKEN__'},body:JSON.stringify({action:inspecting ? 'inspect' : id,serial,version:byId('version').value})});
     const data = await response.json();
     if (!response.ok) throw Error(data.message || '请求失败');
-    if (id === 'detect') {serial = data.serial; byId('serial').textContent = serial;}
+    if (inspecting) showCheck(data);
+    if (warning[id]) resetCheck();
     byId('result').textContent = data.message;
     if (id === 'activation') hideCode = setTimeout(() => byId('result').textContent = '激活信息已隐藏。', 90000);
-  } catch (e) {byId('result').dataset.error = 'true';byId('result').textContent = e.message;}
-  finally {byId("report").scrollIntoView({block:"nearest"});buttons.forEach(b => b.disabled = b.id !== 'detect' && !serial);}
+  } catch (e) {
+    if (inspecting || warning[id]) resetCheck();
+    byId('result').dataset.error = 'true';
+    byId('result').textContent = e.message;
+  }
+  finally {
+    controls();
+    byId(inspecting && check ? 'diagnosis' : 'report').scrollIntoView({block:'nearest'});
+  }
 }
+byId('version').oninput = () => { resetCheck(); controls(); byId('result').textContent = '版本已修改，请重新检测。'; };
 buttons.forEach(b => b.onclick = () => action(b.id));
 </script></html>

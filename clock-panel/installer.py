@@ -124,7 +124,7 @@ def detect():
 
 
 def perform(action, expected_serial):
-    if action not in ("status", "install", "install-ai", "activation", "restore"):
+    if action not in ("status", "inspect", "install", "install-ai", "activation", "restore"):
         raise ValueError("操作无效")
     adb, serial = detect()
     if serial != expected_serial:
@@ -150,6 +150,9 @@ def perform(action, expected_serial):
         if action == "install-ai":
             prepare_voice(folder)
         shutil.copyfile(HERE / "device.sh", folder / "device.sh")
+        if action == "inspect":
+            from compatibility import manifest
+            manifest(folder)
         shell("mkdir " + remote)
         try:
             for path in sorted(folder.iterdir()):

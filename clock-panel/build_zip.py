@@ -48,14 +48,15 @@ def build(output, windows=None):
     files["images/nas-player.png"] = (docs / "images/nas-player.png").read_bytes()
     # Keep this release section and use links within the offline ZIP.
     notes = (HERE.parent / "VERSION.md").read_text(encoding="utf8")
+    guide_check = notes.split("### 旧系统先检测，再决定是否安装", 1)[1].split("## v1.2.0-beta.5.3", 1)[0].strip()
     notes = notes.split("### 三页桌面和动态时钟", 1)[1].split("### 本次验证范围", 1)[0]
     notes = notes.replace("docs/images/nas-apps.png", "preview.png").replace("docs/", "")
     notes = notes.replace("旧 USB 包随附的小智 4.1.5", "旧版 USB 包随附的小智 4.1.5")
-    notes = "# 智伴 1X · v1.2.0-beta.5.3 预发布版\n\n[安装与恢复](README.md) · [NAS 设置](nas-music.md)\n\n## 电台音量修复\n\n内置和自定义电台沿用机身音量，开播、切台和重连时不再设定固定值。\n\n## 三页桌面和动态时钟" + notes
+    notes = "# 智伴 1X · v1.2.0-beta.5.4 预发布版\n\n[安装与恢复](README.md) · [NAS 设置](nas-music.md)\n\n## 兼容性检测\n\n" + guide_check + "\n\n## 电台音量修复\n\n内置和自定义电台沿用机身音量，开播、切台和重连时不再设定固定值。\n\n## 三页桌面和动态时钟" + notes
     files["VERSION.md"] = notes.replace("\n### ", "\n## ").rstrip().encode("utf8") + b"\n"
     if windows:
         files.update(windows_files(windows))
-    for f in ("start.cmd", "start.command", "start.py", "index.html", "installer.py",
+    for f in ("start.cmd", "start.command", "start.py", "index.html", "installer.py", "compatibility.py",
               "device.sh", "start-desk.sh", "voice-guard.sh", "README.md"):
         text = (HERE / f).read_text(encoding="utf8")
         if f == "README.md":

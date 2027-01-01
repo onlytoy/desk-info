@@ -56,6 +56,9 @@ class DeviceTransaction(unittest.TestCase):
         binaries.mkdir()
         md5sum = Path(shutil.which("md5sum")).as_posix()
         commands = {
+            "uname": 'case "$1" in -m) echo armv7l;; *) echo 3.10.0;; esac',
+            "mount": "exit 0",
+            "umount": "exit 0",
             "df": "echo 'fs 10000 100 9900 1% /var/upgrade'",
             "sync": "exit 0",
             "start-stop-daemon": "exit 0",
@@ -371,6 +374,8 @@ start-stop-daemon() {
         (self.base / "bin/md5sum").unlink()
         for suffix, label in [("", "正式版"), (".compat", "兼容测试版")]:
             shutil.copyfile(self.stage / ("guard" + suffix), runtime / "guard")
+            results, _ = self.inspect_device()
+            self.assertEqual(results["install"][0], "compat" if suffix else "stable")
             self.assertIn("自动选择" + label, self.action("install"))
             self.assertIn("已验证", self.action("status"))
         (runtime / "guard").write_bytes(b"unknown")
@@ -494,6 +499,62 @@ manager_control() {
         self.assertFalse((self.stage / "mounted").exists(), log)
         self.assertEqual((self.stage / "running").read_text().strip(), "101")
 
+    def inspect_device(self):
+        import compatibility
+        # Only the manifest and the check script are sent by the real client.
+        probe = self.base / "inspection"
+        probe.mkdir(exist_ok=True)
+        shutil.copyfile(self.script, probe / "device.sh")
+        compatibility.manifest(probe)
+        snapshot = lambda: {p.relative_to(self.root): p.read_bytes() if p.is_file() else None
+                            for p in self.root.rglob("*")}
+        before = snapshot()
+        saved = self.stage
+        self.stage = probe
+        try:
+            data = self.action("inspect")
+        finally:
+            self.stage = saved
+        self.assertEqual(before, snapshot())
+        self.assertFalse((self.base / "tmp/.desk-info-panel-lock").exists())
+        return compatibility.facts(data, "GS705B")
+
+    def test_check_factory_and_compat(self):
+        self.factory()
+        results, details = self.inspect_device()
+        self.assertEqual([r[0] for r in results.values()], ["stable", "stable"], (results, details))
+        self.env["TEST_STOCK"] = "f"*32
+        results, details = self.inspect_device()
+        self.assertEqual([r[0] for r in results.values()], ["compat", "compat"])
+        self.assertTrue(any("launcher " in s and "76992" in s for s in details))
+        self.assertIn("兼容测试版", self.action("install"))
+
+    def test_check_space_and_voice(self):
+        results, _ = self.inspect_device()
+        self.assertEqual(results["install"][0], "compat")
+        self.assertEqual(results["install-ai"][0], "existing")
+        self.factory()
+        df = self.base/"bin/df"
+        df.write_bytes(b"""#!/bin/sh
+if [ "$2" = /tmp ]; then echo 'tmp 10000 100 9900 1% /tmp'
+else echo 'fs 10000 7100 2900 71% /var/upgrade'; fi
+""")
+        results, _ = self.inspect_device()
+        self.assertEqual(results["install"][0], "stable")
+        self.assertEqual(results["install-ai"][0], "space")
+
+    def test_check_wrong_resources_and_pending(self):
+        self.factory()
+        script = self.base / "bin/md5sum"
+        script.write_bytes(script.read_bytes().replace(b"a94a465260f88f822f66dacc2e83e6c2", b"a"*32))
+        results, _ = self.inspect_device()
+        self.assertEqual(results["install"][0], "blocked")
+        self.assertIn("不匹配",results["install"][1])
+        self.state.mkdir()
+        (self.state/"pending").touch()
+        results,_ = self.inspect_device()
+        self.assertIn("中断",results["install"][1])
+
     def test_refuse_different_running_desktop(self):
         self.running.write_bytes(b"different")
         self.assertIn("当前运行的桌面", self.action("install", ok=False))
@@ -513,6 +574,64 @@ manager_control() {
 
 
 class BrowserEntry(unittest.TestCase):
+    def test_check_usb_transaction(self):
+        import compatibility
+        commands = []
+        def adb(cmd):
+            commands.append(cmd)
+            if cmd[-2:] == ["devices", "-l"]:
+                return "EXAMPLE device model:GS705B"
+            if cmd[3] == "shell":
+                if "device.sh inspect" in cmd[-1]:
+                    return "ZB begin\nZB arch armv7l\nZB free 7000\nZB check install\nZB space 7000 2420 2164\nZB pass stable factory\nZB end\nDESK_INFO_OK"
+                return "DESK_INFO_OK"
+            return ""
+        with patch.object(installer,"detect",return_value=("adb","EXAMPLE")), patch.object(installer,"run",side_effect=adb):
+            result = compatibility.inspect_usb("1.0")
+        self.assertTrue(result["rows"][0]["allowed"])
+        self.assertFalse(result["rows"][1]["allowed"])
+        self.assertEqual({Path(c[-1]).name for c in commands if "push" in c}, {"manifest", "device.sh"})
+        self.assertTrue(all("/tmp/desk-info-usb-" in c[-1] for c in commands if "shell" in c or "push" in c))
+        self.assertIn("rm -rf /tmp/desk-info-usb-",commands[-1][-1])
+        self.assertNotIn("EXAMPLE",result["report"])
+
+    def test_check_incomplete_data_never_enables_install(self):
+        import compatibility
+        raw = ("ZB begin\nZB arch armv7l\nZB free 9000\nZB check install\n"
+               "ZB space 9000 2550 2294\nZB pass stable factory\nZB end\n")
+        for sample in (raw.replace("ZB free 9000", "ZB screen 1024,768\nZB free 9000"),
+                       raw.replace("ZB arch armv7l", "ZB arch armv7l\nZB missing gzip"),
+                       raw.replace("ZB free 9000", "ZB free invalid"), raw.replace("ZB pass", "unknown")):
+            rows, _ = compatibility.facts(sample, "GS705B")
+            self.assertNotIn(rows["install"][0], ("stable", "compat"))
+        with self.assertRaises(ValueError):
+            compatibility.facts(raw.replace("ZB end", ""), "GS705B")
+
+    def test_private_report(self):
+        import compatibility
+        private = "MY-SECRET-USB"
+        with patch.object(installer, "detect", side_effect=ValueError("unauthorized "+private)):
+            res = compatibility.inspect_usb(private)
+            self.assertNotIn(private, str(res))
+            self.assertIn("授权",res["report"])
+        raw = ("ZB begin\nZB kernel 5.1-secret\nZB arch armv7l\nZB free 2800\nZB voice factory\n"
+               "ZB check install\nZB space 2800 2500 2244\nZB pass stable factory\n"
+               "ZB check install-ai\nZB reason MY-SECRET-USB\nZB blocked\nZB end\n")
+        with patch.object(installer,"detect",return_value=("adb",private)), patch.object(
+                installer,"run",return_value=private+" device model:GS705B"), patch.object(
+                installer,"perform",return_value=raw):
+            res=compatibility.inspect_usb("1.0")
+            self.assertNotIn(private,res["report"])
+            self.assertNotIn("secret",res["report"])
+            self.assertIn("1.0",res["report"])
+            self.assertTrue(res["rows"][0]["allowed"])
+            self.assertFalse(res["rows"][1]["allowed"])
+        with patch.object(installer,"detect",return_value=("adb",private)), patch.object(
+                installer,"run",return_value=private+" device model:OTHER"), patch.object(
+                installer,"perform") as action:
+            self.assertFalse(compatibility.inspect_usb()["rows"][0]["allowed"])
+            action.assert_not_called()
+
     def test_activation_privacy(self):
         with patch.object(installer, "detect", return_value=("adb", "demo")), patch.object(
                 installer, "run", return_value='{"activation_code":"012345","other":"private"}') as adb:
@@ -533,7 +652,7 @@ class BrowserEntry(unittest.TestCase):
         self.assertIn("只装或更新桌面", page)
         self.assertIn("桌面＋小智 AI", page)
         self.assertIn("自动选版", page)
-        self.assertIn("v1.2.0-beta.5.3", page)
+        self.assertIn("v1.2.0-beta.5.4", page)
         self.assertEqual(urllib.request.urlopen(url+"/desk-clock/preview.png").read(8), b"\x89PNG\r\n\x1a\n")
         token = page.split("'X-Clock-Token':'")[1].split("'")[0]
         body = json.dumps(dict(action="detect")).encode()
